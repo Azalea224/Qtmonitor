@@ -79,15 +79,28 @@ public:
     // Collapses everything but the sections.
     void collapseGroups();
 
+    // `column` takes whatever width the other visible columns leave, as
+    // QHeaderView::Stretch would, but never less than `minimumWidth`:
+    // past that the view scrolls sideways rather than eliding the column
+    // that names each row. Call it after restoring a saved header state.
+    void setStretchColumn(int column, int minimumWidth);
+
     void setModel(QAbstractItemModel *model) override;
 
 protected:
+    void updateGeometries() override;
     void drawBranches(QPainter *painter, const QRect &rect,
                       const QModelIndex &index) const override;
     void rowsAboutToBeRemoved(const QModelIndex &parent, int start, int end) override;
 
 private:
+    void fitStretchColumn();
+
     bool m_sectionRows = false;
+    int m_stretchColumn = -1;
+    int m_stretchMinimum = 0;
+    bool m_fitting = false;
+    QMetaObject::Connection m_sectionResized;
     // When the selected row goes away, Qt moves the selection to a
     // neighbour. Here that would arm Stop for a process or service the user
     // never picked, so the selection is cleared instead.

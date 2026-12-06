@@ -8,10 +8,9 @@
 
 #include "../providers/startupprovider.h"
 
-class QLabel;
-class QLineEdit;
-class QPushButton;
-class QTreeView;
+class FramedTree;
+class PillButton;
+class ViewHeading;
 
 // Table over the startup entry list. The data is static between scans, so
 // this resets wholesale rather than diffing like ProcessModel does.
@@ -46,7 +45,7 @@ private:
     QVector<StartupEntry> m_rows;
 };
 
-// Startup Apps tab: everything that runs at login, from XDG autostart files
+// Startup view: everything that runs at login, from XDG autostart files
 // and systemd user units, with a switch for each.
 //
 // This is the only tab that writes state outside the app's own config, so
@@ -63,11 +62,9 @@ public:
     QString searchPlaceholder() const override;
 
 protected:
-    void changeEvent(QEvent *event) override;
     void showEvent(QShowEvent *event) override;
 
 private:
-    void applyTheme();
     void refresh();
     void toggleSelected();
     void updateButton();
@@ -76,8 +73,7 @@ private:
     StartupProvider m_provider;
     StartupModel *m_model;
     QSortFilterProxyModel *m_proxy;
-    QTreeView *m_view;
-    QLineEdit *m_search;
-    QPushButton *m_toggleButton;
-    QLabel *m_summary;
+    ViewHeading *m_heading;
+    FramedTree *m_tree;
+    PillButton *m_toggleButton;
 };

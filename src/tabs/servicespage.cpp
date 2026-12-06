@@ -132,7 +132,7 @@ ServicesPage::ServicesPage(Sampler *sampler, QWidget *parent)
     restoreColumnState();
     // The description takes the leftover width; it is the column most
     // worth reading in full.
-    header->setSectionResizeMode(ServiceModel::Description, QHeaderView::Stretch);
+    view->setStretchColumn(ServiceModel::Description, 200);
     updateActions();
 }
 

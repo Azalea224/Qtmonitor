@@ -2,17 +2,16 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QEvent>
 #include <QHeaderView>
-#include <QLabel>
-#include <QTreeView>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 #include "../formatting.h"
+#include "../headerbar.h"
 #include "../sampler.h"
-#include "theming.h"
+#include "framedtree.h"
+#include "viewheading.h"
 
 namespace {
 
@@ -104,12 +103,24 @@ QVariant UsersModel::headerData(int section, Qt::Orientation orientation, int ro
     if (role == Qt::TextAlignmentRole && section != Name && section != Status) {
         return QVariant(Qt::AlignRight | Qt::AlignVCenter);
     }
+    if (role == TotalRole) {
+        if (!m_hasTotals) {
+            return {};
+        }
+        if (section == Cpu) {
+            return QStringLiteral("%1%").arg(m_totalCpu, 0, 'f', 1);
+        }
+        if (section == Memory) {
+            return formatting::bytes(m_totalRss);
+        }
+        return {};
+    }
     if (role != Qt::DisplayRole) {
         return {};
     }
     switch (static_cast<Column>(section)) {
     case Name:
-        return tr("User / process");
+        return tr("Name");
     case Pid:
         return tr("PID");
     case Status:
@@ -314,6 +325,8 @@ void UsersModel::update(const ProcessSnapshot &snapshot,
         endResetModel();
     }
 
+    m_totalCpu = 0.0;
+    m_totalRss = 0;
     for (int row = 0; row < m_users.size(); ++row) {
         UserGroup &user = m_users[row];
         QVector<ProcessInfo> incoming = grouped.value(user.uid);
@@ -328,6 +341,8 @@ void UsersModel::update(const ProcessSnapshot &snapshot,
         }
         user.cpuPercent = cpu;
         user.rssBytes = rss;
+        m_totalCpu += cpu;
+        m_totalRss += rss;
         user.sessionSummary = SessionProvider::describe(sessions.value(user.uid));
 
         syncProcesses(row, incoming);
@@ -339,53 +354,46 @@ void UsersModel::update(const ProcessSnapshot &snapshot,
                              index(user.processes.size() - 1, ColumnCount - 1, userIndex));
         }
     }
+    m_hasTotals = true;
+    emit headerDataChanged(Qt::Horizontal, Cpu, Memory);
 }
 
 UsersPage::UsersPage(Sampler *sampler, QWidget *parent)
     : QWidget(parent)
     , m_model(new UsersModel(this))
-    , m_view(new QTreeView(this))
-    , m_summary(new QLabel(this))
+    , m_heading(new ViewHeading(this))
+    , m_tree(new FramedTree(UsersModel::TotalRole, this))
 {
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(12, 12, 12, 12);
-    layout->setSpacing(8);
+    PillButton *collapse =
+        m_heading->addButton(tr("Collapse All"), tr("Collapse every user's process list"));
+    m_heading->setTitle(tr("Users"));
 
-    m_view->setModel(m_model);
-    m_view->setUniformRowHeights(true);
-    m_view->setAlternatingRowColors(true);
-    m_view->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_view->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_view->header()->setSectionResizeMode(QHeaderView::Interactive);
-    m_view->header()->setStretchLastSection(false);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(16, 12, 16, 16);
+    layout->setSpacing(12);
+    layout->addWidget(m_heading);
+    layout->addWidget(m_tree, 1);
+
+    FramedTreeView *view = m_tree->view();
+    view->setModel(m_model);
+    view->setUniformRowHeights(true);
+    view->setSelectionBehavior(QAbstractItemView::SelectRows);
+    view->setSelectionMode(QAbstractItemView::SingleSelection);
+    view->header()->setSectionResizeMode(QHeaderView::Interactive);
+    view->setColumnWidth(UsersModel::Name, 260);
+    view->setColumnWidth(UsersModel::Pid, 90);
+    view->setColumnWidth(UsersModel::Cpu, 100);
+    view->setColumnWidth(UsersModel::Memory, 120);
     // Status carries the session summary, which is the longest and least
     // predictable value here, so it takes the slack instead of leaving a dead
     // strip to the right of the numbers.
-    m_view->header()->setSectionResizeMode(UsersModel::Status, QHeaderView::Stretch);
-    m_view->setColumnWidth(UsersModel::Name, 260);
-    m_view->setColumnWidth(UsersModel::Pid, 80);
-    m_view->setColumnWidth(UsersModel::Cpu, 90);
-    m_view->setColumnWidth(UsersModel::Memory, 110);
-    layout->addWidget(m_view, 1);
+    view->setStretchColumn(UsersModel::Status, 200);
+    // PID next to the other numbers, not flush against the status text.
+    view->header()->moveSection(view->header()->visualIndex(UsersModel::Pid),
+                                view->header()->visualIndex(UsersModel::Status));
 
-    layout->addWidget(m_summary);
-    applyTheme();
-
+    connect(collapse, &PillButton::clicked, view, &FramedTreeView::collapseGroups);
     connect(sampler, &Sampler::processesSampled, this, &UsersPage::onProcessesSampled);
-}
-
-void UsersPage::applyTheme()
-{
-    theming::markSecondary(m_summary, palette());
-}
-
-void UsersPage::changeEvent(QEvent *event)
-{
-    if (event->type() == QEvent::PaletteChange
-        || event->type() == QEvent::ApplicationPaletteChange) {
-        applyTheme();
-    }
-    QWidget::changeEvent(event);
 }
 
 void UsersPage::onProcessesSampled(const ProcessSnapshot &snapshot)
@@ -409,13 +417,12 @@ void UsersPage::onProcessesSampled(const ProcessSnapshot &snapshot)
         }
     }
 
-    QString text = tr("%n user(s) with running processes", "",
-                      m_model->userCount());
-    if (m_sessions.isAvailable() && withSessions > 0) {
-        text += QStringLiteral("  ·  ") + tr("%1 logged in").arg(withSessions);
-    } else if (!m_sessions.isAvailable()) {
-        text += QStringLiteral("  ·  ")
-            + tr("login sessions unavailable (systemd-logind not reachable)");
+    m_heading->setTitle(tr("%n User(s)", "", m_model->userCount()));
+    QString text;
+    if (m_sessions.isAvailable()) {
+        text = tr("%n Logged In", "", withSessions);
+    } else {
+        text = tr("Login sessions unavailable (systemd-logind not reachable)");
     }
-    m_summary->setText(text);
+    m_heading->setSubtitle(text);
 }

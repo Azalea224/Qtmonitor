@@ -113,8 +113,8 @@ AppsPage::AppsPage(Sampler *sampler, QWidget *parent)
     restoreColumnState();
     // Applied after restoreState(), which would otherwise overwrite it. Name
     // soaks up the leftover width so the table has no dead space on the
-    // right whichever columns are enabled.
-    header->setSectionResizeMode(ProcessModel::Name, QHeaderView::Stretch);
+    // right whichever columns are enabled, but keeps room for an app name.
+    view->setStretchColumn(ProcessModel::Name, 240);
 
     updateActions();
 }

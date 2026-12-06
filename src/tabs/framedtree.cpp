@@ -258,6 +258,53 @@ void FramedTreeView::collapseGroups()
     expandSections();
 }
 
+void FramedTreeView::setStretchColumn(int column, int minimumWidth)
+{
+    m_stretchColumn = column;
+    m_stretchMinimum = minimumWidth;
+    // Interactive, not Stretch: a stretched section has no floor of its own
+    // and a restored header state may carry the Stretch mode back in.
+    header()->setSectionResizeMode(column, QHeaderView::Interactive);
+    header()->setStretchLastSection(false);
+    // Dragging another column wider or narrower changes what is left over.
+    // Connected here, not in the constructor: FramedTree swaps the header.
+    disconnect(m_sectionResized);
+    m_sectionResized = connect(header(), &QHeaderView::sectionResized, this, [this](int logical) {
+        if (logical != m_stretchColumn) {
+            fitStretchColumn();
+        }
+    });
+    fitStretchColumn();
+}
+
+void FramedTreeView::fitStretchColumn()
+{
+    if (m_fitting || m_stretchColumn < 0 || m_stretchColumn >= header()->count()) {
+        return;
+    }
+    int others = 0;
+    for (int logical = 0; logical < header()->count(); ++logical) {
+        if (logical != m_stretchColumn && !header()->isSectionHidden(logical)) {
+            others += header()->sectionSize(logical);
+        }
+    }
+    const int width = qMax(m_stretchMinimum, viewport()->width() - others);
+    if (header()->sectionSize(m_stretchColumn) == width) {
+        return;
+    }
+    m_fitting = true;
+    header()->resizeSection(m_stretchColumn, width);
+    m_fitting = false;
+}
+
+void FramedTreeView::updateGeometries()
+{
+    QTreeView::updateGeometries();
+    // Runs on resizes, scroll bars coming and going, and columns being
+    // shown or hidden: every case that changes the width left over.
+    fitStretchColumn();
+}
+
 void FramedTreeView::setModel(QAbstractItemModel *model)
 {
     QTreeView::setModel(model);

@@ -8,9 +8,9 @@
 #include "../providers/processprovider.h"
 #include "../providers/sessionprovider.h"
 
-class QLabel;
-class QTreeView;
+class FramedTree;
 class Sampler;
+class ViewHeading;
 
 // Two-level model: users at the top with their totals, their processes
 // underneath. Mirrors how Task Manager presents the same information.
@@ -34,6 +34,8 @@ public:
 
     static constexpr int SortRole = Qt::UserRole;
     static constexpr int PidRole = Qt::UserRole + 1;
+    // headerData role: the column's total across every user, or nothing.
+    static constexpr int TotalRole = Qt::UserRole + 2;
 
     explicit UsersModel(QObject *parent = nullptr);
 
@@ -69,9 +71,12 @@ private:
     void syncProcesses(int userRow, QVector<ProcessInfo> &incoming);
 
     QVector<UserGroup> m_users;
+    double m_totalCpu = 0.0;
+    quint64 m_totalRss = 0;
+    bool m_hasTotals = false;
 };
 
-// Users tab: who is logged in, how they are logged in, and what their
+// Users view: who is logged in, how they are logged in, and what their
 // processes are costing.
 class UsersPage : public QWidget
 {
@@ -80,17 +85,13 @@ class UsersPage : public QWidget
 public:
     explicit UsersPage(Sampler *sampler, QWidget *parent = nullptr);
 
-protected:
-    void changeEvent(QEvent *event) override;
-
 private:
-    void applyTheme();
     void onProcessesSampled(const ProcessSnapshot &snapshot);
 
     SessionProvider m_sessions;
     UsersModel *m_model;
-    QTreeView *m_view;
-    QLabel *m_summary;
+    ViewHeading *m_heading;
+    FramedTree *m_tree;
 
     QHash<uint, QVector<UserSession>> m_cachedSessions;
     qint64 m_sessionsFetchedMsec = 0;

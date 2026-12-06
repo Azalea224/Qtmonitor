@@ -1,19 +1,15 @@
 #include "startuppage.h"
 
 #include <QCoreApplication>
-#include <QEvent>
-#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QItemSelectionModel>
-#include <QLabel>
-#include <QLineEdit>
 #include <QMessageBox>
-#include <QPushButton>
 #include <QShowEvent>
-#include <QTreeView>
 #include <QVBoxLayout>
 
-#include "theming.h"
+#include "../headerbar.h"
+#include "framedtree.h"
+#include "viewheading.h"
 
 namespace {
 
@@ -149,68 +145,47 @@ StartupPage::StartupPage(QWidget *parent)
     : QWidget(parent)
     , m_model(new StartupModel(this))
     , m_proxy(new QSortFilterProxyModel(this))
-    , m_view(new QTreeView(this))
-    , m_search(new QLineEdit(this))
-    , m_toggleButton(new QPushButton(tr("Enable"), this))
-    , m_summary(new QLabel(this))
+    , m_heading(new ViewHeading(this))
+    , m_tree(new FramedTree(-1, this))
 {
     m_proxy->setSourceModel(m_model);
     m_proxy->setSortRole(StartupModel::SortRole);
     m_proxy->setFilterCaseSensitivity(Qt::CaseInsensitive);
     m_proxy->setFilterKeyColumn(-1); // match against every column
 
+    m_toggleButton = m_heading->addButton(
+        tr("Enable"), tr("Enable or disable the selected item at login"));
+    m_heading->setTitle(tr("Startup"));
+
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(12, 12, 12, 12);
-    layout->setSpacing(8);
+    layout->setContentsMargins(16, 12, 16, 16);
+    layout->setSpacing(12);
+    layout->addWidget(m_heading);
+    layout->addWidget(m_tree, 1);
 
-    auto *toolbar = new QHBoxLayout;
-    // The header bar owns the visible search field (see Searchable).
-    m_search->hide();
-    toolbar->addStretch(1);
-    toolbar->addWidget(m_toggleButton);
-    layout->addLayout(toolbar);
-
-    m_view->setModel(m_proxy);
-    m_view->setRootIsDecorated(false);
-    m_view->setUniformRowHeights(true);
-    m_view->setAlternatingRowColors(true);
-    m_view->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_view->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_view->setSortingEnabled(true);
-    m_view->sortByColumn(StartupModel::Name, Qt::AscendingOrder);
-    m_view->header()->setSectionResizeMode(QHeaderView::Interactive);
-    m_view->header()->setStretchLastSection(true);
-    for (int column = 0; column < StartupModel::ColumnCount; ++column) {
-        m_view->setColumnWidth(column, column == StartupModel::Name ? 280 : 130);
+    FramedTreeView *view = m_tree->view();
+    view->setModel(m_proxy);
+    view->setRootIsDecorated(false);
+    view->setUniformRowHeights(true);
+    view->setSelectionBehavior(QAbstractItemView::SelectRows);
+    view->setSelectionMode(QAbstractItemView::SingleSelection);
+    view->setSortingEnabled(true);
+    view->sortByColumn(StartupModel::Name, Qt::AscendingOrder);
+    view->header()->setSectionResizeMode(QHeaderView::Interactive);
+    const int widths[] = {280, 130, 150, 0};
+    for (int column = 0; column < StartupModel::Detail; ++column) {
+        view->setColumnWidth(column, qMax(widths[column], view->header()->sectionSizeHint(column)));
     }
-    layout->addWidget(m_view, 1);
-
-    layout->addWidget(m_summary);
-    applyTheme();
+    // The detail (comment or command) is the longest value and takes the
+    // rest of the width.
+    view->setStretchColumn(StartupModel::Detail, 200);
 
     m_toggleButton->setEnabled(false);
 
-    connect(m_search, &QLineEdit::textChanged, m_proxy,
-            &QSortFilterProxyModel::setFilterFixedString);
-    connect(m_toggleButton, &QPushButton::clicked, this, &StartupPage::toggleSelected);
-    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+    connect(m_toggleButton, &PillButton::clicked, this, &StartupPage::toggleSelected);
+    connect(view->selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             [this] { updateButton(); });
-    connect(m_view, &QAbstractItemView::doubleClicked, this,
-            [this] { toggleSelected(); });
-}
-
-void StartupPage::applyTheme()
-{
-    theming::markSecondary(m_summary, palette());
-}
-
-void StartupPage::changeEvent(QEvent *event)
-{
-    if (event->type() == QEvent::PaletteChange
-        || event->type() == QEvent::ApplicationPaletteChange) {
-        applyTheme();
-    }
-    QWidget::changeEvent(event);
+    connect(view, &QAbstractItemView::doubleClicked, this, [this] { toggleSelected(); });
 }
 
 void StartupPage::showEvent(QShowEvent *event)
@@ -225,7 +200,7 @@ void StartupPage::showEvent(QShowEvent *event)
 
 const StartupEntry *StartupPage::selectedEntry() const
 {
-    const QModelIndex index = m_view->currentIndex();
+    const QModelIndex index = m_tree->view()->currentIndex();
     if (!index.isValid()) {
         return nullptr;
     }
@@ -270,8 +245,8 @@ void StartupPage::refresh()
         }
     }
 
-    QString text = tr("%n item(s)", "", entries.size())
-        + QStringLiteral("  ·  ") + tr("%1 enabled").arg(enabled);
+    m_heading->setTitle(tr("%n Startup Item(s)", "", entries.size()));
+    QString text = tr("%n Enabled", "", enabled);
     if (otherDesktop > 0) {
         // Worth calling out on a non-Plasma, non-GNOME desktop, where a good
         // number of packaged autostart entries simply never fire.
@@ -282,7 +257,7 @@ void StartupPage::refresh()
                   .arg(desktops.isEmpty() ? tr("unset")
                                           : desktops.join(QLatin1Char('/')));
     }
-    m_summary->setText(text);
+    m_heading->setSubtitle(text);
 
     for (int row = 0; row < entries.size() && !selectedId.isEmpty(); ++row) {
         if (entries.at(row).id != selectedId || entries.at(row).kind != selectedKind) {
@@ -290,7 +265,7 @@ void StartupPage::refresh()
         }
         const QModelIndex index = m_proxy->mapFromSource(m_model->index(row, 0));
         if (index.isValid()) {
-            m_view->setCurrentIndex(index);
+            m_tree->view()->setCurrentIndex(index);
         }
         break;
     }
@@ -326,7 +301,7 @@ void StartupPage::toggleSelected()
 
 void StartupPage::setSearchText(const QString &text)
 {
-    m_search->setText(text);
+    m_proxy->setFilterFixedString(text);
 }
 
 QString StartupPage::searchPlaceholder() const

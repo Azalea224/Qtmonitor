@@ -1222,43 +1222,43 @@ Send SIGKILL to force it to stop?</source>
     <name>ProcessModel</name>
     <message>
         <location filename="../src/processmodel.cpp" line="197"/>
-        <location filename="../src/tabs/userspage.cpp" line="23"/>
+        <location filename="../src/tabs/userspage.cpp" line="22"/>
         <source>Running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/processmodel.cpp" line="199"/>
-        <location filename="../src/tabs/userspage.cpp" line="25"/>
+        <location filename="../src/tabs/userspage.cpp" line="24"/>
         <source>Sleeping</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/processmodel.cpp" line="201"/>
-        <location filename="../src/tabs/userspage.cpp" line="27"/>
+        <location filename="../src/tabs/userspage.cpp" line="26"/>
         <source>Disk wait</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/processmodel.cpp" line="203"/>
-        <location filename="../src/tabs/userspage.cpp" line="29"/>
+        <location filename="../src/tabs/userspage.cpp" line="28"/>
         <source>Zombie</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/processmodel.cpp" line="205"/>
-        <location filename="../src/tabs/userspage.cpp" line="31"/>
+        <location filename="../src/tabs/userspage.cpp" line="30"/>
         <source>Stopped</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/processmodel.cpp" line="207"/>
-        <location filename="../src/tabs/userspage.cpp" line="33"/>
+        <location filename="../src/tabs/userspage.cpp" line="32"/>
         <source>Traced</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/processmodel.cpp" line="209"/>
-        <location filename="../src/tabs/userspage.cpp" line="35"/>
+        <location filename="../src/tabs/userspage.cpp" line="34"/>
         <source>Idle</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1959,63 +1959,63 @@ Whatever depends on it may stop working until it is started again.</source>
 <context>
     <name>StartupModel</name>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="24"/>
+        <location filename="../src/tabs/startuppage.cpp" line="20"/>
         <source>Autostart</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="26"/>
+        <location filename="../src/tabs/startuppage.cpp" line="22"/>
         <source>User service</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="35"/>
+        <location filename="../src/tabs/startuppage.cpp" line="31"/>
         <source>Enabled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="37"/>
+        <location filename="../src/tabs/startuppage.cpp" line="33"/>
         <source>Disabled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="39"/>
+        <location filename="../src/tabs/startuppage.cpp" line="35"/>
         <source>Other desktop</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="41"/>
+        <location filename="../src/tabs/startuppage.cpp" line="37"/>
         <source>Program missing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="86"/>
+        <location filename="../src/tabs/startuppage.cpp" line="82"/>
         <source>Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="88"/>
+        <location filename="../src/tabs/startuppage.cpp" line="84"/>
         <source>Type</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="90"/>
+        <location filename="../src/tabs/startuppage.cpp" line="86"/>
         <source>Status</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="92"/>
+        <location filename="../src/tabs/startuppage.cpp" line="88"/>
         <source>Details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="118"/>
+        <location filename="../src/tabs/startuppage.cpp" line="114"/>
         <source>
 Runs only on: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="136"/>
+        <location filename="../src/tabs/startuppage.cpp" line="132"/>
         <source>Only on %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2023,64 +2023,84 @@ Runs only on: %1</source>
 <context>
     <name>StartupPage</name>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="154"/>
-        <location filename="../src/tabs/startuppage.cpp" line="240"/>
-        <location filename="../src/tabs/startuppage.cpp" line="245"/>
+        <location filename="../src/tabs/startuppage.cpp" line="157"/>
+        <location filename="../src/tabs/startuppage.cpp" line="215"/>
+        <location filename="../src/tabs/startuppage.cpp" line="220"/>
         <source>Enable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="334"/>
+        <location filename="../src/tabs/startuppage.cpp" line="157"/>
+        <source>Enable or disable the selected item at login</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/startuppage.cpp" line="158"/>
+        <source>Startup</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/startuppage.cpp" line="248"/>
+        <source>%n Startup Item(s)</source>
+        <translation>
+            <numerusform>%n Startup Item</numerusform>
+            <numerusform>%n Startup Items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/startuppage.cpp" line="249"/>
+        <source>%n Enabled</source>
+        <translation>
+            <numerusform>%n Enabled</numerusform>
+            <numerusform>%n Enabled</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/startuppage.cpp" line="309"/>
         <source>Search startup items</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="244"/>
+        <location filename="../src/tabs/startuppage.cpp" line="219"/>
         <source>Disable</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/tabs/startuppage.cpp" line="273"/>
         <source>%n item(s)</source>
-        <translation>
+        <translation type="vanished">
             <numerusform>%n item</numerusform>
             <numerusform>%n items</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="274"/>
-        <source>%1 enabled</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/startuppage.cpp" line="280"/>
+        <location filename="../src/tabs/startuppage.cpp" line="255"/>
         <source>%1 for other desktops (this is %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="282"/>
+        <location filename="../src/tabs/startuppage.cpp" line="257"/>
         <source>unset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="316"/>
+        <location filename="../src/tabs/startuppage.cpp" line="291"/>
         <source>Could not enable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="316"/>
+        <location filename="../src/tabs/startuppage.cpp" line="291"/>
         <source>Could not disable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="317"/>
+        <location filename="../src/tabs/startuppage.cpp" line="292"/>
         <source>%1 could not be enabled.
 
 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/startuppage.cpp" line="318"/>
+        <location filename="../src/tabs/startuppage.cpp" line="293"/>
         <source>%1 could not be disabled.
 
 %2</source>
@@ -2128,32 +2148,32 @@ Runs only on: %1</source>
 <context>
     <name>UsersModel</name>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="112"/>
-        <source>User / process</source>
+        <location filename="../src/tabs/userspage.cpp" line="123"/>
+        <source>Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="114"/>
+        <location filename="../src/tabs/userspage.cpp" line="125"/>
         <source>PID</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="116"/>
+        <location filename="../src/tabs/userspage.cpp" line="127"/>
         <source>Status</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="118"/>
+        <location filename="../src/tabs/userspage.cpp" line="129"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="120"/>
+        <location filename="../src/tabs/userspage.cpp" line="131"/>
         <source>Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="148"/>
+        <location filename="../src/tabs/userspage.cpp" line="159"/>
         <source>%1 (uid %2) · %3 processes</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2161,21 +2181,46 @@ Runs only on: %1</source>
 <context>
     <name>UsersPage</name>
     <message numerus="yes">
-        <location filename="../src/tabs/userspage.cpp" line="412"/>
         <source>%n user(s) with running processes</source>
-        <translation>
+        <translation type="vanished">
             <numerusform>%n user with running processes</numerusform>
             <numerusform>%n users with running processes</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="415"/>
-        <source>%1 logged in</source>
+        <location filename="../src/tabs/userspage.cpp" line="368"/>
+        <source>Collapse All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/userspage.cpp" line="418"/>
-        <source>login sessions unavailable (systemd-logind not reachable)</source>
+        <location filename="../src/tabs/userspage.cpp" line="368"/>
+        <source>Collapse every user&apos;s process list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/userspage.cpp" line="369"/>
+        <source>Users</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/userspage.cpp" line="420"/>
+        <source>%n User(s)</source>
+        <translation>
+            <numerusform>%n User</numerusform>
+            <numerusform>%n Users</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/userspage.cpp" line="423"/>
+        <source>%n Logged In</source>
+        <translation>
+            <numerusform>%n Logged In</numerusform>
+            <numerusform>%n Logged In</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/userspage.cpp" line="425"/>
+        <source>Login sessions unavailable (systemd-logind not reachable)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
