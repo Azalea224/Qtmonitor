@@ -3,6 +3,8 @@
 #include <QPainter>
 #include <QPainterPath>
 
+#include <cmath>
+
 #include "../settings.h"
 
 namespace {
@@ -39,6 +41,25 @@ double niceCeiling(double value, bool binary)
     return base * unit;
 }
 
+// Mission Center's graph geometry (graph-widget/src/render.rs).
+constexpr double kCornerRadius = 7.0;
+constexpr int kGridAlpha = 51;
+constexpr int kFillAlpha = 100;
+constexpr double kIdealColumnWidth = 60.0;
+constexpr double kIdealRowHeight = 50.0;
+
+// Rows come in powers of two so the gridlines fall on halves, quarters or
+// eighths of the axis, where the auto-scale ladder's values divide exactly.
+int rowCount(double height)
+{
+    const double ideal = qMax(1.0, height / kIdealRowHeight);
+    int rows = 2;
+    while (rows * 2 <= ideal * 1.5 && rows < 8) {
+        rows *= 2;
+    }
+    return rows;
+}
+
 } // namespace
 
 HistoryGraph::HistoryGraph(const QString &title, int historySeconds, QWidget *parent)
@@ -66,10 +87,44 @@ void HistoryGraph::applySampleCapacity()
     update();
 }
 
+void HistoryGraph::setDecorations(Decorations decorations)
+{
+    m_decorations = decorations;
+    updateGeometry();
+    update();
+}
+
+void HistoryGraph::setColor(const QColor &color)
+{
+    m_color = color;
+    update();
+}
+
+QColor HistoryGraph::baseColor() const
+{
+    return m_color.isValid() ? m_color : palette().color(QPalette::Highlight);
+}
+
+QColor HistoryGraph::seriesColor(const Series &series) const
+{
+    return series.color.isValid() ? series.color : baseColor();
+}
+
 int HistoryGraph::addSeries(const QString &name, const QColor &color)
 {
-    m_series.append({name, color, {}});
+    Series series;
+    series.name = name;
+    series.color = color;
+    m_series.append(series);
     return m_series.size() - 1;
+}
+
+void HistoryGraph::setSeriesDashed(int index, bool dashed)
+{
+    if (index >= 0 && index < m_series.size()) {
+        m_series[index].dashed = dashed;
+        update();
+    }
 }
 
 void HistoryGraph::setSeriesColor(int index, const QColor &color)
@@ -125,6 +180,9 @@ void HistoryGraph::pushValue(int seriesIndex, double value)
     if (seriesIndex < 0 || seriesIndex >= m_series.size()) {
         return;
     }
+    if (seriesIndex == 0) {
+        ++m_samplesPushed;
+    }
     Series &s = m_series[seriesIndex];
     s.values.prepend(value);
     if (s.values.size() > m_capacity) {
@@ -157,7 +215,7 @@ QSize HistoryGraph::sizeHint() const
 
 QSize HistoryGraph::minimumSizeHint() const
 {
-    return {200, 160};
+    return m_decorations == NoDecorations ? QSize(120, 60) : QSize(200, 160);
 }
 
 QString HistoryGraph::valueLabel(double value, double yMax) const
@@ -203,6 +261,39 @@ QString HistoryGraph::valueLabel(double value, double yMax) const
                              : QStringLiteral("%1 %2").arg(number, m_yUnit);
 }
 
+void HistoryGraph::paintLegend(QPainter &painter, const QRect &row) const
+{
+    const QFontMetrics metrics(font());
+    QColor dimColor = palette().color(QPalette::WindowText);
+    dimColor.setAlpha(160);
+    painter.setFont(font());
+
+    int x = row.right() - 4;
+    for (int i = m_series.size() - 1; i >= 0; --i) {
+        const Series &s = m_series.at(i);
+        const QColor color = seriesColor(s);
+        const int nameWidth = metrics.horizontalAdvance(s.name);
+        const int swatch = 10;
+        x -= nameWidth;
+        painter.setPen(dimColor);
+        painter.drawText(QRect(x, row.top(), nameWidth, row.height()),
+                         Qt::AlignLeft | Qt::AlignVCenter, s.name);
+        x -= swatch + 4;
+        const QRectF box(x, row.top() + (row.height() - swatch) / 2.0, swatch, swatch);
+        if (s.dashed) {
+            // Matches the line it stands for: an outline, no fill.
+            painter.setPen(QPen(color, 1, Qt::DashLine));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
+        } else {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color);
+            painter.drawRoundedRect(box, 2, 2);
+        }
+        x -= 14; // gap before the previous entry
+    }
+}
+
 void HistoryGraph::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -211,115 +302,130 @@ void HistoryGraph::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing);
 
     const QPalette pal = palette();
-    const QColor textColor = pal.color(QPalette::WindowText);
-    QColor dimColor = textColor;
+    QColor dimColor = pal.color(QPalette::WindowText);
     dimColor.setAlpha(160);
-    const QColor gridColor = pal.color(QPalette::Mid);
+    const QColor base = baseColor();
+    QColor gridColor = base;
+    gridColor.setAlpha(kGridAlpha);
 
     // With auto-scaling this is derived from the data, so it is computed once
     // per repaint and threaded through the label and plotting maths below.
     const double yMax = effectiveYMax();
 
-    QFont titleFont = painter.font();
+    const bool showTitle = m_decorations.testFlag(Title) && !m_title.isEmpty();
+    const bool showLegend = m_decorations.testFlag(Legend) && !m_series.isEmpty();
+    const bool showAxes = m_decorations.testFlag(Axes);
+
+    QFont titleFont = font();
     titleFont.setBold(true);
-    QFontMetrics titleMetrics(titleFont);
-    QFontMetrics axisMetrics(painter.font());
+    const QFontMetrics titleMetrics(titleFont);
+    const QFontMetrics axisMetrics(font());
 
-    // Layout: title top-left, legend top-right, Y labels left, X labels bottom
-    const int titleHeight = titleMetrics.height() + 8;
-    const int yLabelWidth = axisMetrics.horizontalAdvance(valueLabel(yMax, yMax)) + 10;
-    const int xLabelHeight = axisMetrics.height() + 6;
-    const QRectF plot = QRectF(rect().left() + yLabelWidth,
-                               rect().top() + titleHeight,
-                               rect().width() - yLabelWidth - 6,
-                               rect().height() - titleHeight - xLabelHeight - 2)
-                            .adjusted(0, 8, 0, -8); // vertical breathing room
+    const int titleHeight = (showTitle || showLegend) ? titleMetrics.height() + 8 : 0;
+    const int yLabelWidth =
+        showAxes ? axisMetrics.horizontalAdvance(valueLabel(yMax, yMax)) + 10 : 0;
+    const int xLabelHeight = showAxes ? axisMetrics.height() + 4 : 0;
 
-    // Title
-    painter.setFont(titleFont);
-    painter.setPen(textColor);
-    painter.drawText(QRectF(rect().left(), rect().top() + 2,
-                            rect().width() / 2, titleMetrics.height()),
-                     Qt::AlignLeft | Qt::AlignVCenter, m_title);
+    // Half-pixel inset so the 1px frame lands on whole device pixels.
+    const QRectF plot = QRectF(rect()).adjusted(yLabelWidth + 0.5, titleHeight + 0.5,
+                                                -0.5, -xLabelHeight - 0.5);
+    if (plot.width() < 4 || plot.height() < 4) {
+        return;
+    }
 
-    // Legend, right-aligned on the title row
-    if (!m_series.isEmpty()) {
-        int legendX = rect().right() - 4;
+    if (showTitle) {
+        painter.setFont(titleFont);
+        painter.setPen(pal.color(QPalette::WindowText));
+        painter.drawText(QRectF(0, 2, width() / 2.0, titleMetrics.height()),
+                         Qt::AlignLeft | Qt::AlignVCenter, m_title);
+    }
+    if (showLegend) {
+        paintLegend(painter, QRect(0, 2, width(), titleMetrics.height()));
+    }
+
+    const int rows = rowCount(plot.height());
+    if (showAxes) {
         painter.setFont(font());
-        for (int i = m_series.size() - 1; i >= 0; --i) {
-            const Series &s = m_series.at(i);
-            const int nameWidth = axisMetrics.horizontalAdvance(s.name);
-            const int swatch = 10;
-            legendX -= nameWidth;
-            painter.setPen(dimColor);
-            painter.drawText(QRect(legendX, rect().top() + 2, nameWidth, titleMetrics.height()),
-                             Qt::AlignLeft | Qt::AlignVCenter, s.name);
-            legendX -= swatch + 4;
-            painter.fillRect(QRectF(legendX, rect().top() + 2 + (titleMetrics.height() - swatch) / 2.0,
-                                    swatch, swatch), s.color);
-            legendX -= 14; // gap before the previous entry
-        }
-    }
-
-    // Gridlines + Y labels (0, 25%, 50%, 75%, 100% of yMax)
-    painter.setFont(font());
-    for (int i = 0; i <= 4; ++i) {
-        const double fraction = i / 4.0;
-        const double y = plot.bottom() - fraction * plot.height();
-        painter.setPen(QPen(gridColor, 1, i == 0 ? Qt::SolidLine : Qt::DotLine));
-        painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
         painter.setPen(dimColor);
-        painter.drawText(QRectF(rect().left(), y - axisMetrics.height() / 2.0,
-                                yLabelWidth - 4, axisMetrics.height()),
-                         Qt::AlignRight | Qt::AlignVCenter,
-                         valueLabel(yMax * fraction, yMax));
+        for (int i = 0; i <= rows; ++i) {
+            const double fraction = double(i) / rows;
+            const double y = plot.bottom() - fraction * plot.height();
+            painter.drawText(QRectF(0, y - axisMetrics.height() / 2.0, yLabelWidth - 6,
+                                    axisMetrics.height()),
+                             Qt::AlignRight | Qt::AlignVCenter,
+                             valueLabel(yMax * fraction, yMax));
+        }
+        painter.drawText(QRectF(plot.left(), plot.bottom() + 3, 120, axisMetrics.height()),
+                         Qt::AlignLeft | Qt::AlignTop,
+                         tr("%1s ago").arg(m_historySeconds));
+        painter.drawText(QRectF(plot.right() - 120, plot.bottom() + 3, 120,
+                                axisMetrics.height()),
+                         Qt::AlignRight | Qt::AlignTop, tr("now"));
     }
 
-    // X labels: oldest on the left, "now" on the right
-    painter.setPen(dimColor);
-    painter.drawText(QRectF(plot.left(), plot.bottom() + 2, 80, axisMetrics.height()),
-                     Qt::AlignLeft | Qt::AlignTop,
-                     tr("%1s ago").arg(m_historySeconds));
-    painter.drawText(QRectF(plot.right() - 80, plot.bottom() + 2, 80, axisMetrics.height()),
-                     Qt::AlignRight | Qt::AlignTop, tr("now"));
+    QPainterPath frame;
+    frame.addRoundedRect(plot, kCornerRadius, kCornerRadius);
+    painter.save();
+    painter.setClipPath(frame);
 
-    // Series, newest point at the right edge
-    const double stepX = plot.width() / (m_capacity - 1.0);
-    for (const Series &s : m_series) {
+    // Grid. Horizontal lines are fixed; vertical ones are spaced about 60px
+    // apart and advance with every sample, so the grid travels with the data
+    // the way a strip chart's paper does.
+    const double stepX = plot.width() / qMax(1, m_capacity - 1);
+    painter.setPen(QPen(gridColor, 1));
+    for (int i = 1; i < rows; ++i) {
+        const double y = plot.top() + plot.height() * i / rows;
+        painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+    }
+    const int columns = qMax(1, qRound(plot.width() / kIdealColumnWidth));
+    const double columnWidth = plot.width() / columns;
+    const double phase = std::fmod(double(m_samplesPushed) * stepX, columnWidth);
+    for (double x = plot.right() - phase; x > plot.left(); x -= columnWidth) {
+        painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+    }
+
+    // Series, newest point at the right edge. Drawn back to front so the
+    // first (primary) series ends up on top.
+    for (int index = m_series.size() - 1; index >= 0; --index) {
+        const Series &s = m_series.at(index);
         if (s.values.size() < 2) {
             continue;
         }
+        const QColor color = seriesColor(s);
 
         QPainterPath line;
-        QPainterPath fill;
         for (int i = 0; i < s.values.size(); ++i) {
             const double clamped = qBound(0.0, s.values.at(i), yMax);
             const double x = plot.right() - i * stepX;
             const double y = plot.bottom() - (clamped / yMax) * plot.height();
             if (i == 0) {
                 line.moveTo(x, y);
-                fill.moveTo(x, plot.bottom());
-                fill.lineTo(x, y);
             } else {
                 line.lineTo(x, y);
-                fill.lineTo(x, y);
             }
         }
-        fill.lineTo(plot.right() - (s.values.size() - 1) * stepX, plot.bottom());
-        fill.closeSubpath();
 
-        painter.setClipRect(plot);
-        if (m_filled) {
-            QColor fillColor = s.color;
-            fillColor.setAlpha(50);
+        if (m_filled && !s.dashed) {
+            QPainterPath fill = line;
+            fill.lineTo(plot.right() - (s.values.size() - 1) * stepX, plot.bottom() + 1);
+            fill.lineTo(plot.right(), plot.bottom() + 1);
+            fill.closeSubpath();
+            QColor fillColor = color;
+            fillColor.setAlpha(kFillAlpha);
             painter.fillPath(fill, fillColor);
         }
-        painter.setPen(QPen(s.color, 2));
-        painter.drawPath(line);
-        painter.setClipping(false);
-    }
 
-    // Frame
-    painter.setPen(QPen(gridColor, 1));
-    painter.drawRect(rect().adjusted(0, 0, -1, -1));
+        QPen pen(color, 1.0);
+        if (s.dashed) {
+            pen.setDashPattern({5.0, 5.0});
+        }
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(line);
+    }
+    painter.restore();
+
+    painter.setPen(QPen(base, 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(frame);
 }

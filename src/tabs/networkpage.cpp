@@ -10,6 +10,7 @@
 #include "../formatting.h"
 #include "../sampler.h"
 #include "historygraph.h"
+#include "resourcecolors.h"
 #include "theming.h"
 
 namespace {
@@ -60,8 +61,11 @@ NetworkPage::NetworkPage(Sampler *sampler, const NetworkDeviceInfo &device,
         new HistoryGraph(tr("Throughput"), kHistorySeconds, content);
     m_throughputGraph->setAxisFormat(HistoryGraph::AxisFormat::ByteRate);
     m_throughputGraph->setAutoScale(true, 64.0 * 1024.0);
-    m_receiveSeries = m_throughputGraph->addSeries(tr("Receive"), QColor());
-    m_sendSeries = m_throughputGraph->addSeries(tr("Send"), QColor());
+    m_throughputGraph->setDecorations(HistoryGraph::AllDecorations);
+    m_throughputGraph->setColor(resourcecolors::network());
+    m_receiveSeries = m_throughputGraph->addSeries(tr("Receive"));
+    m_sendSeries = m_throughputGraph->addSeries(tr("Send"));
+    m_throughputGraph->setSeriesDashed(m_sendSeries, true);
     layout->addWidget(m_throughputGraph, 1, 0, 1, 2);
     layout->setRowStretch(1, 1);
 
@@ -138,13 +142,6 @@ QWidget *NetworkPage::buildDetailsBox()
 
 void NetworkPage::applyTheme()
 {
-    const QColor accent = palette().color(QPalette::Highlight);
-    QColor send = accent.toHsv();
-    send.setHsv((send.hsvHue() + 180) % 360, send.hsvSaturation(), send.value());
-
-    m_throughputGraph->setSeriesColor(m_receiveSeries, accent);
-    m_throughputGraph->setSeriesColor(m_sendSeries, send);
-
     for (QLabel *label : m_secondaryLabels) {
         theming::markSecondary(label, palette());
     }

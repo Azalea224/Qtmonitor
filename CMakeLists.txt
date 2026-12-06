@@ -98,6 +98,7 @@ qt_add_executable(qtmonitor
     src/tabs/placeholderpage.h
     src/tabs/processespage.cpp
     src/tabs/processespage.h
+    src/tabs/resourcecolors.h
     src/tabs/startuppage.cpp
     src/tabs/startuppage.h
     src/tabs/theming.h

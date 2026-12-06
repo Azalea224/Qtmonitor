@@ -33,6 +33,7 @@ public:
     // Throughput rows plot against their own rolling peak instead of 0..100;
     // see MiniGraph::setAutoScale.
     void setAutoScale(bool enabled);
+    void setGraphColor(const QColor &color);
 
     // The list paints its Highlight behind this widget, but a child label
     // keeps drawing in WindowText, which on a light highlight is barely

@@ -1,8 +1,11 @@
 #pragma once
 
 #include <QColor>
+#include <QFont>
 #include <QLabel>
+#include <QPainter>
 #include <QPalette>
+#include <QRectF>
 
 #include <cmath>
 
@@ -59,6 +62,82 @@ inline void markSecondary(QLabel *label, const QPalette &pal)
     QPalette labelPal = label->palette();
     labelPal.setColor(QPalette::WindowText, secondaryTextColor(pal));
     label->setPalette(labelPal);
+}
+
+// Type scale, after libadwaita's classes as Mission Center uses them. Sizes
+// are relative to the application font, so they follow the user's font
+// setting rather than assuming a pixel size.
+inline QFont scaledFont(const QFont &base, double factor, int weight)
+{
+    QFont font = base;
+    if (font.pointSizeF() > 0) {
+        font.setPointSizeF(font.pointSizeF() * factor);
+    } else {
+        font.setPixelSize(qRound(font.pixelSize() * factor));
+    }
+    font.setWeight(QFont::Weight(weight));
+    return font;
+}
+
+// Small explanatory text under or beside a value ("Utilization over 60
+// seconds").
+inline QFont captionFont(const QFont &base)
+{
+    return scaledFont(base, 0.82, QFont::Normal);
+}
+
+// Page title ("CPU", "3 Running Apps").
+inline QFont title1Font(const QFont &base)
+{
+    return scaledFont(base, 1.8, QFont::ExtraBold);
+}
+
+// Secondary heading: device name beside a page title, sidebar row heading,
+// big stat values.
+inline QFont title3Font(const QFont &base)
+{
+    return scaledFont(base, 1.25, QFont::Bold);
+}
+
+inline QFont headingFont(const QFont &base)
+{
+    return scaledFont(base, 1.0, QFont::Bold);
+}
+
+// Tints for the rounded "pill" behind a hovered or selected item. Derived
+// from WindowText at low alpha rather than from Highlight, so the pill is a
+// quiet darkening on light themes and a quiet lightening on dark ones,
+// whatever accent the theme picked.
+enum class PillState { Hover, Selected, Pressed };
+
+inline QColor pillColor(const QPalette &pal, PillState state)
+{
+    QColor color = pal.color(QPalette::WindowText);
+    switch (state) {
+    case PillState::Hover:
+        color.setAlpha(18);
+        break;
+    case PillState::Selected:
+        color.setAlpha(32);
+        break;
+    case PillState::Pressed:
+        color.setAlpha(46);
+        break;
+    }
+    return color;
+}
+
+constexpr double kPillRadius = 8.0;
+
+inline void paintPill(QPainter &painter, const QRectF &rect, const QPalette &pal,
+                      PillState state)
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(pillColor(pal, state));
+    painter.drawRoundedRect(rect, kPillRadius, kPillRadius);
+    painter.restore();
 }
 
 } // namespace theming

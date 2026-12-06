@@ -5,10 +5,16 @@
 #include <QVector>
 #include <QWidget>
 
-// Custom-painted rolling history chart. Supports multiple named series,
-// horizontal gridlines with Y-axis value labels, an X axis marked in
-// "seconds ago", a title, and a legend. All colors come from the widget
-// palette, so it follows DE theme changes with no extra work.
+class QPainter;
+
+// Custom-painted rolling history chart in Mission Center's style: the plot
+// sits in a rounded 1px frame drawn in the graph's colour, over a faint grid
+// of the same colour that scrolls left with the data, and each series is a
+// thin line over a translucent fill. A secondary series can be dashed so two
+// series can share the one resource colour.
+//
+// Title, legend and axis labels are optional decorations, off by default:
+// the Mission Center layout puts those in labels around the graph instead.
 class HistoryGraph : public QWidget
 {
     Q_OBJECT
@@ -17,9 +23,27 @@ public:
     explicit HistoryGraph(const QString &title, int historySeconds,
                           QWidget *parent = nullptr);
 
-    // Adds a series, returns its index for pushValue().
-    int addSeries(const QString &name, const QColor &color);
+    enum Decoration {
+        NoDecorations = 0,
+        Title = 0x1,
+        Legend = 0x2,
+        Axes = 0x4, // value labels at the gridlines, "60s ago" / "now"
+        AllDecorations = Title | Legend | Axes,
+    };
+    Q_DECLARE_FLAGS(Decorations, Decoration)
+    void setDecorations(Decorations decorations);
+
+    // The graph's colour: frame, grid, and any series added without a colour
+    // of its own. Invalid (the default) means the palette's Highlight.
+    void setColor(const QColor &color);
+
+    // Adds a series, returns its index for pushValue(). An invalid colour
+    // follows the graph's colour.
+    int addSeries(const QString &name, const QColor &color = QColor());
     void setSeriesColor(int index, const QColor &color);
+    // Dashed (5, 5) and unfilled, for a secondary series drawn in the same
+    // colour as the first: write beside read, send beside receive.
+    void setSeriesDashed(int index, bool dashed);
 
     // How the Y-axis labels are rendered.
     enum class AxisFormat {
@@ -77,7 +101,12 @@ private:
         QString name;
         QColor color;
         QVector<double> values; // newest first
+        bool dashed = false;
     };
+
+    QColor baseColor() const;
+    QColor seriesColor(const Series &series) const;
+    void paintLegend(QPainter &painter, const QRect &row) const;
 
     // Both take the axis maximum explicitly, because with auto-scaling it is
     // computed per repaint rather than stored.
@@ -96,6 +125,13 @@ private:
     AxisFormat m_axisFormat = AxisFormat::Number;
     bool m_autoScale = false;
     bool m_filled = true;
+    Decorations m_decorations = NoDecorations;
+    QColor m_color;
+    // Samples pushed to the first series over the graph's lifetime; the grid
+    // phase is derived from it so the vertical lines move with the data.
+    quint64 m_samplesPushed = 0;
     double m_autoScaleFloor = 1.0;
     QVector<Series> m_series;
 };
+
+Q_DECLARE_OPERATORS_FOR_FLAGS(HistoryGraph::Decorations)

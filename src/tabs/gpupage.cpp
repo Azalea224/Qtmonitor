@@ -11,6 +11,7 @@
 #include "../sampler.h"
 #include "../settings.h"
 #include "historygraph.h"
+#include "resourcecolors.h"
 #include "theming.h"
 
 namespace {
@@ -58,8 +59,11 @@ GpuPage::GpuPage(Sampler *sampler, const GpuDeviceInfo &device, QWidget *parent)
             new HistoryGraph(tr("GPU utilization"), kHistorySeconds, content);
         m_utilizationGraph->setYUnit(QStringLiteral("%"));
         m_utilizationGraph->setYMax(100.0);
-        m_busySeries = m_utilizationGraph->addSeries(tr("GPU"), QColor());
-        m_videoSeries = m_utilizationGraph->addSeries(tr("Video"), QColor());
+        m_utilizationGraph->setDecorations(HistoryGraph::AllDecorations);
+        m_utilizationGraph->setColor(resourcecolors::gpu());
+        m_busySeries = m_utilizationGraph->addSeries(tr("GPU"));
+        m_videoSeries = m_utilizationGraph->addSeries(tr("Video"));
+        m_utilizationGraph->setSeriesDashed(m_videoSeries, true);
         layout->addWidget(m_utilizationGraph, 1, 0, 1, 2);
         layout->setRowStretch(1, 1);
 
@@ -74,7 +78,9 @@ GpuPage::GpuPage(Sampler *sampler, const GpuDeviceInfo &device, QWidget *parent)
             m_memoryGraph->setYUnit(smallBudget ? QStringLiteral("MiB")
                                                 : QStringLiteral("GiB"));
             m_memoryGraph->setYMax(m_device.memTotalBytes / m_memoryDivisor);
-            m_vramSeries = m_memoryGraph->addSeries(tr("VRAM"), QColor());
+            m_memoryGraph->setDecorations(HistoryGraph::AllDecorations);
+            m_memoryGraph->setColor(resourcecolors::gpu());
+            m_vramSeries = m_memoryGraph->addSeries(tr("VRAM"));
             layout->addWidget(m_memoryGraph, nextRow, 0, 1, 2);
             layout->setRowStretch(nextRow, 1);
             ++nextRow;
@@ -170,20 +176,6 @@ QWidget *GpuPage::buildDetailsBox()
 
 void GpuPage::applyTheme()
 {
-    const QColor accent = palette().color(QPalette::Highlight);
-    // Video series: highlight hue rotated 180 degrees, so it contrasts with
-    // the utilization line while staying in-palette.
-    QColor video = accent.toHsv();
-    video.setHsv((video.hsvHue() + 180) % 360, video.hsvSaturation(), video.value());
-
-    if (m_utilizationGraph) {
-        m_utilizationGraph->setSeriesColor(m_busySeries, accent);
-        m_utilizationGraph->setSeriesColor(m_videoSeries, video);
-    }
-    if (m_memoryGraph) {
-        m_memoryGraph->setSeriesColor(m_vramSeries, accent);
-    }
-
     for (QLabel *label : m_secondaryLabels) {
         theming::markSecondary(label, palette());
     }

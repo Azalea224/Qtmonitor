@@ -10,6 +10,7 @@
 #include "../formatting.h"
 #include "../sampler.h"
 #include "historygraph.h"
+#include "resourcecolors.h"
 #include "theming.h"
 
 DiskPage::DiskPage(Sampler *sampler, const DiskDeviceInfo &device, QWidget *parent)
@@ -42,8 +43,11 @@ DiskPage::DiskPage(Sampler *sampler, const DiskDeviceInfo &device, QWidget *pare
         new HistoryGraph(tr("Disk throughput"), kHistorySeconds, content);
     m_throughputGraph->setAxisFormat(HistoryGraph::AxisFormat::ByteRate);
     m_throughputGraph->setAutoScale(true, 1024.0 * 1024.0);
-    m_readSeries = m_throughputGraph->addSeries(tr("Read"), QColor());
-    m_writeSeries = m_throughputGraph->addSeries(tr("Write"), QColor());
+    m_throughputGraph->setDecorations(HistoryGraph::AllDecorations);
+    m_throughputGraph->setColor(resourcecolors::disk());
+    m_readSeries = m_throughputGraph->addSeries(tr("Read"));
+    m_writeSeries = m_throughputGraph->addSeries(tr("Write"));
+    m_throughputGraph->setSeriesDashed(m_writeSeries, true);
     layout->addWidget(m_throughputGraph, 1, 0, 1, 2);
     layout->setRowStretch(1, 1);
 
@@ -54,7 +58,9 @@ DiskPage::DiskPage(Sampler *sampler, const DiskDeviceInfo &device, QWidget *pare
         new HistoryGraph(tr("Active time"), kHistorySeconds, content);
     m_activeGraph->setYUnit(QStringLiteral("%"));
     m_activeGraph->setYMax(100.0);
-    m_activeSeries = m_activeGraph->addSeries(tr("Active"), QColor());
+    m_activeGraph->setDecorations(HistoryGraph::AllDecorations);
+    m_activeGraph->setColor(resourcecolors::disk());
+    m_activeSeries = m_activeGraph->addSeries(tr("Active"));
     layout->addWidget(m_activeGraph, 2, 0, 1, 2);
     layout->setRowStretch(2, 1);
 
@@ -202,16 +208,6 @@ void DiskPage::updateFilesystems(const QVector<DiskMountInfo> &mounts)
 
 void DiskPage::applyTheme()
 {
-    const QColor accent = palette().color(QPalette::Highlight);
-    // Write series: the highlight hue rotated 180 degrees, the same trick
-    // GpuPage uses to get a second in-palette series color.
-    QColor write = accent.toHsv();
-    write.setHsv((write.hsvHue() + 180) % 360, write.hsvSaturation(), write.value());
-
-    m_throughputGraph->setSeriesColor(m_readSeries, accent);
-    m_throughputGraph->setSeriesColor(m_writeSeries, write);
-    m_activeGraph->setSeriesColor(m_activeSeries, accent);
-
     for (QLabel *label : m_secondaryLabels) {
         theming::markSecondary(label, palette());
     }

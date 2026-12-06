@@ -14,6 +14,7 @@
 #include "memorypage.h"
 #include "minigraph.h"
 #include "networkpage.h"
+#include "resourcecolors.h"
 #include "sensorspage.h"
 #include "theming.h"
 
@@ -101,6 +102,11 @@ void ResourceNavRow::pushValue(double percent)
 void ResourceNavRow::setAutoScale(bool enabled)
 {
     m_graph->setAutoScale(enabled);
+}
+
+void ResourceNavRow::setGraphColor(const QColor &color)
+{
+    m_graph->setColor(color);
 }
 
 PerformancePage::PerformancePage(Sampler *sampler, QWidget *parent)
@@ -206,9 +212,28 @@ void PerformancePage::addSensorResources(Sampler *sampler)
 ResourceNavRow *PerformancePage::addResource(const QString &title, ResourceKind kind,
                                              QWidget *page)
 {
-    Q_UNUSED(kind);
     auto *item = new QListWidgetItem(m_nav);
     auto *row = new ResourceNavRow(title, kHistorySeconds, m_nav);
+    switch (kind) {
+    case ResourceKind::Cpu:
+        row->setGraphColor(resourcecolors::cpu());
+        break;
+    case ResourceKind::Memory:
+        row->setGraphColor(resourcecolors::memory());
+        break;
+    case ResourceKind::Gpu:
+        row->setGraphColor(resourcecolors::gpu());
+        break;
+    case ResourceKind::Disk:
+        row->setGraphColor(resourcecolors::disk());
+        break;
+    case ResourceKind::Network:
+        row->setGraphColor(resourcecolors::network());
+        break;
+    case ResourceKind::Sensors:
+        row->setGraphColor(resourcecolors::sensors());
+        break;
+    }
     item->setSizeHint(row->sizeHint());
     m_nav->setItemWidget(item, row);
     m_stack->addWidget(page);

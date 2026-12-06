@@ -1,11 +1,13 @@
 #pragma once
 
+#include <QColor>
 #include <QVector>
 #include <QWidget>
 
-// Lightweight history graph for dense grids (e.g. per-core utilization)
-// where a full QChart per cell would be too heavy. Paints a filled polyline
-// in the palette Highlight color and re-themes itself automatically.
+// Lightweight history graph for dense places: the Performance sidebar
+// thumbnails and the per-core grid. Same look as HistoryGraph — a rounded
+// frame, a translucent fill under a thin line, optionally a faint grid —
+// with no labels at all.
 class MiniGraph : public QWidget
 {
     Q_OBJECT
@@ -23,6 +25,13 @@ public:
     // shape.
     void setAutoScale(bool enabled);
 
+    // Invalid (the default) follows the palette's Highlight.
+    void setColor(const QColor &color);
+
+    // A faint grid behind the data. Mission Center draws one on the per-core
+    // cells and none on the sidebar thumbnails, where it would be noise.
+    void setGridVisible(bool visible);
+
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 
@@ -37,5 +46,8 @@ private:
     const int m_historySeconds;
     int m_capacity;
     bool m_autoScale = false;
+    bool m_gridVisible = false;
+    QColor m_color;
+    quint64 m_samplesPushed = 0; // grid phase, as in HistoryGraph
     QVector<double> m_values; // newest first
 };

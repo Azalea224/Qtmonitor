@@ -10,6 +10,7 @@
 #include "../providers/hardwareinfo.h"
 #include "../sampler.h"
 #include "historygraph.h"
+#include "resourcecolors.h"
 #include "theming.h"
 
 MemoryPage::MemoryPage(Sampler *sampler, QWidget *parent)
@@ -39,8 +40,11 @@ MemoryPage::MemoryPage(Sampler *sampler, QWidget *parent)
 
     m_graph = new HistoryGraph(tr("Memory / swap usage"), kHistorySeconds, content);
     m_graph->setYUnit(QStringLiteral("GiB"));
-    m_memSeries = m_graph->addSeries(tr("Memory"), QColor());
-    m_swapSeries = m_graph->addSeries(tr("Swap"), QColor());
+    m_graph->setDecorations(HistoryGraph::AllDecorations);
+    m_graph->setColor(resourcecolors::memory());
+    m_memSeries = m_graph->addSeries(tr("Memory"));
+    m_swapSeries = m_graph->addSeries(tr("Swap"));
+    m_graph->setSeriesDashed(m_swapSeries, true);
 
     layout->addWidget(m_summary, 0, 0);
     layout->addWidget(m_detail, 0, 1, Qt::AlignRight);
@@ -65,15 +69,6 @@ MemoryPage::MemoryPage(Sampler *sampler, QWidget *parent)
 
 void MemoryPage::applyTheme()
 {
-    const QColor accent = palette().color(QPalette::Highlight);
-    // Swap series: highlight hue rotated 180 degrees, so it always contrasts
-    // with the memory line while staying in-palette.
-    QColor swap = accent.toHsv();
-    swap.setHsv((swap.hsvHue() + 180) % 360, swap.hsvSaturation(), swap.value());
-
-    m_graph->setSeriesColor(m_memSeries, accent);
-    m_graph->setSeriesColor(m_swapSeries, swap);
-
     for (QLabel *label : m_secondaryLabels) {
         theming::markSecondary(label, palette());
     }

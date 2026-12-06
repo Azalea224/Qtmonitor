@@ -12,6 +12,7 @@
 #include "../sampler.h"
 #include "../settings.h"
 #include "historygraph.h"
+#include "resourcecolors.h"
 #include "theming.h"
 
 namespace {
@@ -62,10 +63,12 @@ SensorsPage::SensorsPage(Sampler *sampler, const QVector<SensorChipInfo> &chips,
     // reader recognises. The per-channel detail is in the boxes below.
     m_temperatureGraph =
         new HistoryGraph(tr("Temperatures"), kHistorySeconds, content);
+    m_temperatureGraph->setDecorations(HistoryGraph::AllDecorations);
+    m_temperatureGraph->setColor(resourcecolors::sensors());
     for (const SensorChipInfo &chip : m_chips) {
         if (hasTemperature(chip)) {
             m_temperatureSeries.insert(
-                chip.id, m_temperatureGraph->addSeries(chip.displayName, QColor()));
+                chip.id, m_temperatureGraph->addSeries(chip.displayName));
         }
     }
     // Six series' worth of translucent fill stacks into an opaque block; see
@@ -257,18 +260,11 @@ void SensorsPage::onSensorsSample(const QVector<SensorChipSnapshot> &snapshots)
 
 void SensorsPage::applyTheme()
 {
-    // GpuPage and DiskPage get a second series colour by rotating the palette
-    // highlight 180 degrees. With one series per chip there can be six or
-    // more, so the same idea is generalised: spread them evenly around the
-    // hue wheel from the accent. Saturation and value are kept, which is what
-    // keeps the set looking like it came from the theme rather than from a
-    // hard-coded palette that will clash with somebody's desktop.
-    //
-    // Without this the series keep the invalid QColor they were constructed
-    // with and every line paints black — six indistinguishable black lines
-    // and a legend of six black swatches, which is exactly how this page
-    // first rendered.
-    const QColor accent = palette().color(QPalette::Highlight).toHsv();
+    // One series per chip, so one resource colour cannot tell them apart.
+    // They are spread evenly around the hue wheel starting from the sensors
+    // colour, keeping its saturation and value so the set still reads as
+    // belonging to this page; the frame and grid stay in the base colour.
+    const QColor accent = resourcecolors::sensors().toHsv();
     const int count = qMax(1, m_temperatureSeries.size());
     int position = 0;
     for (const SensorChipInfo &chip : m_chips) {

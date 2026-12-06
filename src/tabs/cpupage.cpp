@@ -10,6 +10,7 @@
 #include "../providers/hardwareinfo.h"
 #include "../sampler.h"
 #include "minigraph.h"
+#include "resourcecolors.h"
 #include "theming.h"
 
 CpuPage::CpuPage(Sampler *sampler, QWidget *parent)
@@ -88,6 +89,8 @@ void CpuPage::buildCoreGrid(int coreCount)
         theming::markSecondary(name, palette());
 
         auto *graph = new MiniGraph(kHistorySeconds, cell);
+        graph->setColor(resourcecolors::cpu());
+        graph->setGridVisible(true);
         cellLayout->addWidget(name, 0, 0);
         cellLayout->addWidget(graph, 1, 0);
 
