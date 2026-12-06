@@ -86,10 +86,11 @@ jobs:
     container: archlinux:base-devel
 
     steps:
+      # lupdate links Qt Qml, which Arch's qt6-tools doesn't depend on.
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            git cmake ninja gcc qt6-base qt6-tools
+            git cmake ninja gcc qt6-base qt6-tools qt6-declarative
 
       - uses: actions/checkout@v4
 
