@@ -2455,7 +2455,7 @@ Runs only on: %1</source>
 <context>
     <name>main</name>
     <message>
-        <location filename="../src/main.cpp" line="53"/>
+        <location filename="../src/main.cpp" line="92"/>
         <source>A resource and task monitor for Linux</source>
         <translation type="unfinished"></translation>
     </message>
