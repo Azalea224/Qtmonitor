@@ -1,0 +1,7 @@
+#!/bin/sh
+# Qtmonitor's AppImage starts here. The binary finds the Qt inside by its own
+# path (usr/bin/qt.conf and its rpath), so nothing of the environment changes
+# and what it runs (pkexec /bin/sh, nvtop, journalctl, systemctl) is the
+# system's own.
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/usr/bin/qtmonitor" "$@"

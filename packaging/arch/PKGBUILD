@@ -1,0 +1,39 @@
+# Maintainer: Azalea224 <https://github.com/Azalea224>
+#
+# Qtmonitor for Arch Linux, built from a release's source tarball
+# (qtmonitor-git builds the newest commit). The release workflow builds it and
+# publishes this file beside the package, with the tarball's checksum filled
+# in (packaging/arch/build.sh).
+
+pkgname=qtmonitor
+pkgver=0.3.0
+pkgrel=1
+pkgdesc='A Qt6 resource and task monitor for Linux'
+arch=('x86_64')
+url='https://github.com/Azalea224/Qtmonitor'
+license=('GPL-3.0-only')
+# nvtop is the GPU backend; without it the GPU pages fall back to sysfs.
+# qt6-svg draws the bundled SVG icons; polkit's pkexec ends other users'
+# processes and is what systemd asks through for system services.
+depends=('qt6-base' 'qt6-svg' 'nvtop' 'polkit' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
+makedepends=('cmake' 'ninja' 'qt6-tools')
+optdepends=('hwdata: GPU model names from pci.ids'
+            'qt6-wayland: native Wayland windows'
+            'systemd: the Services view, and units in Startup')
+conflicts=('qtmonitor-git')
+options=('!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$pkgname-$pkgver"
+    # Only makepkg's own compiler flags, and no $ORIGIN runpath, which Qt's
+    # CMake adds and a system package has no use for.
+    CMAKE_BUILD_TYPE=None QTMONITOR_CMAKE_ARGS=-DCMAKE_SKIP_INSTALL_RPATH=ON \
+        sh packaging/build.sh build /usr
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    sh packaging/build.sh install "$pkgdir" /usr
+}

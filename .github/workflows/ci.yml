@@ -21,7 +21,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed \
             git cmake ninja gcc \
-            qt6-base qt6-tools \
+            qt6-base qt6-svg qt6-tools \
             hicolor-icon-theme
 
       - uses: actions/checkout@v4
@@ -46,20 +46,15 @@ jobs:
 
       # Catches a broken install rule, which a plain build never would — the
       # icon going missing from `cmake --install` is precisely the bug this
-      # repository already shipped once.
+      # repository already shipped once. Built and installed the way the
+      # packages are (packaging/build.sh), which fails on a missing file.
       - name: Install to a staging root
         run: |
-          DESTDIR="$PWD/stage" cmake --install build
+          sh packaging/build.sh build /usr
+          sh packaging/build.sh install stage /usr
           echo "--- installed tree ---"
           find stage -type f | sort
-          for f in \
-            stage/usr/bin/qtmonitor \
-            stage/usr/share/applications/org.qtmonitor.app.desktop \
-            stage/usr/share/metainfo/org.qtmonitor.app.metainfo.xml \
-            stage/usr/share/icons/hicolor/scalable/apps/qtmonitor.svg
-          do
-            test -f "$f" || { echo "MISSING: $f"; exit 1; }
-          done
+          QT_QPA_PLATFORM=offscreen stage/usr/bin/qtmonitor --version
 
   metadata:
     name: Validate desktop and AppStream metadata
@@ -79,6 +74,11 @@ jobs:
 
       - name: Validate the AppStream metainfo
         run: appstreamcli validate --explain org.qtmonitor.app.metainfo.xml
+
+      # CMakeLists.txt, the PKGBUILD, the metainfo and the changelog all name
+      # the version; a release is refused when they disagree.
+      - name: Check the version everywhere
+        run: sh packaging/version.sh
 
   translations:
     name: Check the translation catalog is current

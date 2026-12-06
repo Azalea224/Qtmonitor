@@ -116,6 +116,30 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.3.0" date="2026-12-06">
+      <description>
+        <p>
+          A new look after Mission Center, and two new views.
+        </p>
+        <ul>
+          <li>A header bar with a view switcher: Performance, Apps, Services, Startup and Users</li>
+          <li>Performance pages with a device sidebar, rounded graphs and fixed colours per resource</li>
+          <li>Apps groups processes into the applications they belong to, with a Details inspector</li>
+          <li>Services lists systemd units with their CPU and memory, starts, stops and restarts them, and shows their log</li>
+          <li>A Sensors page for temperatures, fans and voltages</li>
+          <li>GPU details from nvtop where it is installed</li>
+          <li>No KDE Frameworks dependency</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-08-31">
+      <description>
+        <p>
+          Translatable strings, parser tests, AppStream metadata and fixes to the
+          icon install.
+        </p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-08-26">
       <description>
         <p>

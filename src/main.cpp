@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QCommandLineParser>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
@@ -44,6 +45,15 @@ int main(int argc, char *argv[])
                            QStringLiteral("_"), QStringLiteral(":/i18n"))) {
         QCoreApplication::installTranslator(&appTranslator);
     }
+
+    // --help and --version, answered before any window is built. Packaging
+    // checks the second against packaging/version.sh.
+    QCommandLineParser parser;
+    parser.setApplicationDescription(
+        QCoreApplication::translate("main", "A resource and task monitor for Linux"));
+    parser.addHelpOption();
+    parser.addVersionOption();
+    parser.process(app);
 
     // A light/dark override, if the user set one, has to be in place before the
     // first widget is built or the window paints twice on startup.

@@ -22,7 +22,16 @@ ctest --test-dir build --output-on-failure
 - No `CMAKE_BUILD_TYPE` default and no `-march` flags on purpose — both were tried and reverted at the user's request; don't re-add them.
 - New source files must be added explicitly to `qt_add_executable` in `CMakeLists.txt` (and to `tests/CMakeLists.txt` if a test needs them).
 
-CI (`.github/workflows/ci.yml`) runs in an `archlinux:base-devel` container: build+test, a staged `cmake --install` that asserts binary/desktop/metainfo/icon are installed, `desktop-file-validate` + `appstreamcli validate`, and the translation-freshness gate.
+CI (`.github/workflows/ci.yml`) runs in an `archlinux:base-devel` container: build+test, a staged install through `packaging/build.sh` (which fails on a missing binary/desktop/metainfo/icon), `desktop-file-validate` + `appstreamcli validate` + `packaging/version.sh`, and the translation-freshness gate.
+
+## Packaging and releases
+
+Modelled on zx-player's pipeline. `.github/workflows/release.yml` runs on a version tag (`0.3.0` or `v0.3.0`) or by hand: source tarball → Arch package (`archlinux:latest`) and AppImage (`ubuntu:24.04`) → AppImage start test on Ubuntu 24.04, Debian 13, Fedora 44 and Arch → `gh release create` with SHA256SUMS and the CHANGELOG section as notes. The AppImage joins the release only if every start passed.
+
+- The version lives in `project()` in `CMakeLists.txt` and must be repeated in `packaging/arch/PKGBUILD`'s `pkgver`, the newest `<release>` in the metainfo, and a `## X.Y.Z` section of `CHANGELOG.md`; `sh packaging/version.sh [TAG]` checks all four. `qtmonitor --version` prints `qtmonitor X.Y.Z`, which the AppImage build and test compare.
+- `packaging/build.sh build|install` is the one build path for every package. It passes `CMAKE_BUILD_TYPE` only when set: the PKGBUILDs use `None` (makepkg's flags, plus `-DCMAKE_SKIP_INSTALL_RPATH=ON` because Qt's CMake adds `$ORIGIN`), the AppImage `Release`.
+- Arch: `packaging/arch/build.sh TARBALL OUTDIR` (makepkg on the release tarball); `packaging/arch/qtmonitor-git/PKGBUILD` builds the newest commit.
+- AppImage: `packaging/appimage/podman.sh OUTDIR [build|start|all]` runs the release jobs locally in podman (`QTMONITOR_SOURCE=worktree` to build uncommitted changes); Qt 6.12.1 comes from aqtinstall, everything else is sha256-pinned in `fetch.sh`. The plugin list and the `host_owns` library skip-list in `appimage/build.sh` decide what goes inside — no linuxdeploy. Smoke-test a built AppImage on Wayland in the headless sway too: the containers only prove offscreen.
 
 ## Architecture
 

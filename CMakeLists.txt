@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(qtmonitor
-    VERSION 0.1.0
+    VERSION 0.3.0
     DESCRIPTION "A Qt6 resource and task monitor for Linux"
     LANGUAGES CXX
 )

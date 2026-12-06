@@ -1,0 +1,45 @@
+# Maintainer: Azalea224 <https://github.com/Azalea224>
+#
+# Qtmonitor for Arch Linux, built from the newest commit.
+
+pkgname=qtmonitor-git
+pkgver=0.3.0.r0.g0000000
+pkgrel=1
+pkgdesc='A Qt6 resource and task monitor for Linux (newest commit)'
+arch=('x86_64')
+url='https://github.com/Azalea224/Qtmonitor'
+license=('GPL-3.0-only')
+depends=('qt6-base' 'qt6-svg' 'nvtop' 'polkit' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
+makedepends=('git' 'cmake' 'ninja' 'qt6-tools')
+optdepends=('hwdata: GPU model names from pci.ids'
+            'qt6-wayland: native Wayland windows'
+            'systemd: the Services view, and units in Startup')
+provides=("qtmonitor=${pkgver%%.r*}")
+conflicts=('qtmonitor')
+options=('!debug')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$pkgname"
+    # 0.3.0.r12.gabc1234: the last version tag, the commits since, the commit.
+    # Before the first tag: 0.r<commits>.g<commit>.
+    if tag=$(git describe --long --tags --match '[0-9]*' --match 'v[0-9]*' 2>/dev/null); then
+        echo "$tag" | sed 's/^v//; s/-\([0-9]*\)-g/.r\1.g/'
+    else
+        printf '0.r%s.g%s\n' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+    fi
+}
+
+build() {
+    cd "$pkgname"
+    # Only makepkg's own compiler flags, and no $ORIGIN runpath, which Qt's
+    # CMake adds and a system package has no use for.
+    CMAKE_BUILD_TYPE=None QTMONITOR_CMAKE_ARGS=-DCMAKE_SKIP_INSTALL_RPATH=ON \
+        sh packaging/build.sh build /usr
+}
+
+package() {
+    cd "$pkgname"
+    sh packaging/build.sh install "$pkgdir" /usr
+}

@@ -1,0 +1,148 @@
+# Qtmonitor's Arch package, built from the source tarball and published as a
+# GitHub release when a version tag is pushed, and the AppImage for every
+# other system, which joins the release only if it starts in a container of
+# each base; the Arch package doesn't wait for that. Run it by hand (Actions,
+# Release, Run workflow) to build both without releasing them.
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Version and source
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version everywhere
+        id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: sh packaging/version.sh ${TAG:+"$TAG"} >> "$GITHUB_OUTPUT"
+      - name: Source tarball
+        run: |
+          v=${{ steps.version.outputs.version }}
+          git archive --format=tar.gz --prefix="qtmonitor-$v/" -o "qtmonitor-$v.tar.gz" HEAD
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source
+          path: qtmonitor-*.tar.gz
+          if-no-files-found: error
+
+  arch:
+    name: Arch package
+    needs: source
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Build tools and Qt
+        run: pacman -Syu --noconfirm --needed base-devel git cmake ninja qt6-base qt6-tools
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: source
+      - name: Build
+        run: sh packaging/arch/build.sh "qtmonitor-${{ needs.source.outputs.version }}.tar.gz" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch
+          path: dist/*
+          if-no-files-found: error
+
+  appimage:
+    name: AppImage
+    needs: source
+    runs-on: ubuntu-24.04
+    # The oldest glibc the AppImage runs with is this container's (2.39).
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build tools and the libraries Qt's own need
+        run: sh packaging/appimage/hosts.sh build
+      - name: Qt from Qt's own builds and the packer
+        run: sh packaging/appimage/fetch.sh "$RUNNER_TEMP/deps"
+      - name: Build
+        run: >-
+          sh packaging/appimage/build.sh "${{ needs.source.outputs.version }}"
+          "$RUNNER_TEMP/deps" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  # The automated start (packaging/appimage/test.sh), offscreen. A failure
+  # here keeps the AppImage out of the release.
+  appimage-start:
+    name: AppImage starts on ${{ matrix.base }}
+    needs: [source, appimage]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.base }}
+    strategy:
+      fail-fast: false
+      matrix:
+        base: ["ubuntu:24.04", "debian:13", "fedora:44", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: What a desktop has, and a session bus
+        run: sh packaging/appimage/hosts.sh start
+      - uses: actions/download-artifact@v8
+        with:
+          name: appimage
+          path: dist
+      - name: The AppImage starts
+        run: |
+          chmod +x dist/qtmonitor-*.AppImage
+          sh packaging/appimage/test.sh dist/qtmonitor-*.AppImage "${{ needs.source.outputs.version }}"
+
+  release:
+    name: GitHub release
+    needs: [source, arch, appimage-start]
+    # With or without the AppImage: only the Arch package holds a release.
+    if: >-
+      ${{ !cancelled() && github.ref_type == 'tag' && needs.source.result == 'success'
+      && needs.arch.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: source
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: arch
+          path: dist
+      - name: The AppImage, if it started on every base
+        if: needs.appimage-start.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: appimage
+          path: dist
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '$0 ~ "^## " v "( |$)" { on = 1; next } on && /^## / { exit } on' \
+            CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.source.outputs.version }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" dist/*
+          --title "Qtmonitor $VERSION" --notes-file notes.md --verify-tag

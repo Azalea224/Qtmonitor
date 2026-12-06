@@ -2225,6 +2225,14 @@ Runs only on: %1</source>
     </message>
 </context>
 <context>
+    <name>main</name>
+    <message>
+        <location filename="../src/main.cpp" line="53"/>
+        <source>A resource and task monitor for Linux</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>optionaltools</name>
     <message>
         <location filename="../src/providers/optionaltools.cpp" line="20"/>
