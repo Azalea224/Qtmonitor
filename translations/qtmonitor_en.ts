@@ -2,6 +2,316 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
 <context>
+    <name>AppInspector</name>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="54"/>
+        <source>Details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="74"/>
+        <source>Resource use, all processes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="86"/>
+        <location filename="../src/tabs/appinspector.cpp" line="119"/>
+        <source>Processes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="118"/>
+        <source>Main process</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="98"/>
+        <location filename="../src/tabs/appinspector.cpp" line="121"/>
+        <source>PID</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="99"/>
+        <source>Parent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="100"/>
+        <source>User</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="101"/>
+        <source>State</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="102"/>
+        <source>Started</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="103"/>
+        <source>Executable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="104"/>
+        <source>Working directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="105"/>
+        <source>OOM score</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="106"/>
+        <source>Control group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="109"/>
+        <source>Command line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="121"/>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="121"/>
+        <source>CPU</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="121"/>
+        <source>Memory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="121"/>
+        <source>Threads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="250"/>
+        <source>Details — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="260"/>
+        <source>— (not readable)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="261"/>
+        <source>— (owned by another user)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="268"/>
+        <source>%1 (PID %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="270"/>
+        <source>%1, nice %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="287"/>
+        <source>%1 (adjustment %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/appinspector.cpp" line="312"/>
+        <source>Process and its descendants · %n process(es)</source>
+        <translation>
+            <numerusform>Process and its descendants · %n process</numerusform>
+            <numerusform>Process and its descendants · %n processes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/appinspector.cpp" line="314"/>
+        <source>Application · %n process(es)</source>
+        <translation>
+            <numerusform>Application · %n process</numerusform>
+            <numerusform>Application · %n processes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="384"/>
+        <source>This process has exited.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appinspector.cpp" line="385"/>
+        <source>This app is no longer running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AppsPage</name>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="54"/>
+        <source>Collapse All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="55"/>
+        <source>Collapse every app and process group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="58"/>
+        <location filename="../src/tabs/appspage.cpp" line="313"/>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="58"/>
+        <source>Ask the selected app or process to quit (SIGTERM)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="60"/>
+        <location filename="../src/tabs/appspage.cpp" line="313"/>
+        <location filename="../src/tabs/appspage.cpp" line="367"/>
+        <source>Force Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="60"/>
+        <source>End the selected app or process immediately (SIGKILL)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="62"/>
+        <location filename="../src/tabs/appspage.cpp" line="281"/>
+        <source>Details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="62"/>
+        <source>Show the selected app&apos;s processes and resource use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/appspage.cpp" line="63"/>
+        <location filename="../src/tabs/appspage.cpp" line="169"/>
+        <source>%n Running App(s)</source>
+        <translation>
+            <numerusform>%n Running App</numerusform>
+            <numerusform>%n Running Apps</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/tabs/appspage.cpp" line="170"/>
+        <source>%n Running Process(es)</source>
+        <translation>
+            <numerusform>%n Running Process</numerusform>
+            <numerusform>%n Running Processes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="213"/>
+        <source>Authentication unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="214"/>
+        <source>%1 belongs to another user, so signalling it requires authorization.
+
+pkexec was not found. Install polkit to enable this.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="236"/>
+        <source>Could not signal process</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="238"/>
+        <source>Sending %1 to %2 (PID %3) failed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="248"/>
+        <source>Columns</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="255"/>
+        <source> (no GPU detected)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="278"/>
+        <source>Stop (SIGTERM)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="279"/>
+        <source>Force Stop (SIGKILL)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="304"/>
+        <source>%1&apos;s main process (PID %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="305"/>
+        <source>%1 (PID %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="307"/>
+        <source>Send SIGKILL to %1?
+
+It is ended immediately and cannot save its work or clean up.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="310"/>
+        <source>Send SIGTERM to %1?
+
+It is asked to shut down and may save its work first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="346"/>
+        <source>Process already exited</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="347"/>
+        <source>%1 (PID %2) has exited but is still listed as a zombie, because its parent has not collected its exit status.
+
+It uses no CPU or memory and cannot be killed — it disappears when the parent reaps it or itself exits.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="355"/>
+        <source>Process still running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="356"/>
+        <source>%1 (PID %2) has not exited %3 seconds after SIGTERM.
+
+Send SIGKILL to force it to stop?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/appspage.cpp" line="391"/>
+        <source>Search by name, PID, user or command line</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CpuPage</name>
     <message>
         <location filename="../src/tabs/cpupage.cpp" line="49"/>
@@ -330,37 +640,37 @@
 <context>
     <name>HeaderBar</name>
     <message>
-        <location filename="../src/headerbar.cpp" line="119"/>
+        <location filename="../src/headerbar.cpp" line="137"/>
         <source>Paused</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/headerbar.cpp" line="124"/>
+        <location filename="../src/headerbar.cpp" line="142"/>
         <source>Show or hide the device list (F9)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/headerbar.cpp" line="129"/>
+        <location filename="../src/headerbar.cpp" line="147"/>
         <source>Search (Ctrl+F)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/headerbar.cpp" line="133"/>
+        <location filename="../src/headerbar.cpp" line="151"/>
         <source>Main menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/headerbar.cpp" line="136"/>
+        <location filename="../src/headerbar.cpp" line="154"/>
         <source>Preferences</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/headerbar.cpp" line="138"/>
+        <location filename="../src/headerbar.cpp" line="156"/>
         <source>Keyboard Shortcuts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/headerbar.cpp" line="141"/>
+        <location filename="../src/headerbar.cpp" line="159"/>
         <source>About Qtmonitor</source>
         <translation type="unfinished"></translation>
     </message>
@@ -901,124 +1211,150 @@
 <context>
     <name>ProcessModel</name>
     <message>
-        <location filename="../src/processmodel.cpp" line="41"/>
+        <location filename="../src/processmodel.cpp" line="197"/>
         <location filename="../src/tabs/userspage.cpp" line="23"/>
         <source>Running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="43"/>
+        <location filename="../src/processmodel.cpp" line="199"/>
         <location filename="../src/tabs/userspage.cpp" line="25"/>
         <source>Sleeping</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="45"/>
+        <location filename="../src/processmodel.cpp" line="201"/>
         <location filename="../src/tabs/userspage.cpp" line="27"/>
         <source>Disk wait</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="47"/>
+        <location filename="../src/processmodel.cpp" line="203"/>
         <location filename="../src/tabs/userspage.cpp" line="29"/>
         <source>Zombie</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="49"/>
+        <location filename="../src/processmodel.cpp" line="205"/>
         <location filename="../src/tabs/userspage.cpp" line="31"/>
         <source>Stopped</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="51"/>
+        <location filename="../src/processmodel.cpp" line="207"/>
         <location filename="../src/tabs/userspage.cpp" line="33"/>
         <source>Traced</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="53"/>
+        <location filename="../src/processmodel.cpp" line="209"/>
         <location filename="../src/tabs/userspage.cpp" line="35"/>
         <source>Idle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="55"/>
+        <location filename="../src/processmodel.cpp" line="211"/>
         <source>Dead</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="149"/>
+        <location filename="../src/processmodel.cpp" line="221"/>
         <source>Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="151"/>
+        <location filename="../src/processmodel.cpp" line="223"/>
         <source>PID</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="153"/>
+        <location filename="../src/processmodel.cpp" line="229"/>
+        <source>Shared memory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/processmodel.cpp" line="231"/>
+        <source>Disk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/processmodel.cpp" line="235"/>
+        <source>GPU memory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/processmodel.cpp" line="237"/>
         <source>User</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="155"/>
+        <location filename="../src/processmodel.cpp" line="225"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="157"/>
+        <location filename="../src/processmodel.cpp" line="227"/>
         <source>Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="159"/>
+        <location filename="../src/processmodel.cpp" line="239"/>
         <source>State</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="161"/>
+        <location filename="../src/processmodel.cpp" line="241"/>
         <source>Nice</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="163"/>
+        <location filename="../src/processmodel.cpp" line="243"/>
         <source>Threads</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="165"/>
+        <location filename="../src/processmodel.cpp" line="245"/>
         <source>Disk read</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="167"/>
+        <location filename="../src/processmodel.cpp" line="247"/>
         <source>Disk write</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="169"/>
+        <location filename="../src/processmodel.cpp" line="233"/>
         <source>GPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="171"/>
+        <location filename="../src/processmodel.cpp" line="249"/>
         <source>GPU video</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="173"/>
+        <location filename="../src/processmodel.cpp" line="251"/>
         <source>Command line</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/processmodel.cpp" line="253"/>
+        <location filename="../src/processmodel.cpp" line="401"/>
+        <source>Apps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/processmodel.cpp" line="401"/>
+        <source>Processes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/processmodel.cpp" line="422"/>
         <source>%1 (kernel thread, PID %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/processmodel.cpp" line="351"/>
+        <location filename="../src/processmodel.cpp" line="369"/>
+        <location filename="../src/processmodel.cpp" line="546"/>
         <source>%1: %n process(es)</source>
         <comment>group tooltip</comment>
         <translation>
@@ -1027,7 +1363,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/processmodel.cpp" line="379"/>
+        <location filename="../src/processmodel.cpp" line="598"/>
         <source>%n user(s)</source>
         <translation>
             <numerusform>%n user</numerusform>
@@ -1037,125 +1373,19 @@
 </context>
 <context>
     <name>ProcessesPage</name>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="40"/>
-        <source>Kernel threads</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="41"/>
-        <location filename="../src/tabs/processespage.cpp" line="330"/>
-        <location filename="../src/tabs/processespage.cpp" line="347"/>
-        <source>End process</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="401"/>
-        <source>Search by name, PID, user or command line</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message numerus="yes">
-        <location filename="../src/tabs/processespage.cpp" line="181"/>
         <source>%n process(es)</source>
-        <translation>
+        <translation type="vanished">
             <numerusform>%n process</numerusform>
             <numerusform>%n processes</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/tabs/processespage.cpp" line="184"/>
         <source>%n kernel thread(s) hidden</source>
-        <translation>
+        <translation type="vanished">
             <numerusform>%n kernel thread hidden</numerusform>
             <numerusform>%n kernel threads hidden</numerusform>
         </translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="223"/>
-        <source>Authentication unavailable</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="224"/>
-        <source>%1 belongs to another user, so signalling it requires authorization.
-
-pkexec was not found. Install polkit to enable this.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="246"/>
-        <source>Could not signal process</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="248"/>
-        <source>Sending %1 to %2 (PID %3) failed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="257"/>
-        <source>Columns</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="266"/>
-        <source> (no GPU detected)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="291"/>
-        <source>End process (SIGTERM)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="292"/>
-        <source>Kill process (SIGKILL)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="301"/>
-        <location filename="../src/tabs/processespage.cpp" line="314"/>
-        <location filename="../src/tabs/processespage.cpp" line="388"/>
-        <source>Kill process</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="302"/>
-        <source>Send SIGKILL to %1 (PID %2)?
-
-The process is terminated immediately and cannot save its work or clean up.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="331"/>
-        <source>Send SIGTERM to %1 (PID %2)?
-
-The process is asked to shut down and may save its work first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="367"/>
-        <source>Process already exited</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="368"/>
-        <source>%1 (PID %2) has exited but is still listed as a zombie, because its parent has not collected its exit status.
-
-It uses no CPU or memory and cannot be killed — it disappears when the parent reaps it or itself exits.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="376"/>
-        <source>Process still running</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/processespage.cpp" line="377"/>
-        <source>%1 (PID %2) has not exited %3 seconds after SIGTERM.
-
-Send SIGKILL to force it to stop?</source>
-        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

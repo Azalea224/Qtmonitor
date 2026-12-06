@@ -4,17 +4,18 @@
 #include <QSet>
 
 #include <algorithm>
-#include <map>
 
 #include "formatting.h"
 
 namespace {
 
+const QString kUnknown = QStringLiteral("—");
+
 QString formatRate(quint64 bytesPerSec, bool accessible)
 {
     if (!accessible) {
         // Distinct from "0 B/s": we are not allowed to read this counter.
-        return QStringLiteral("—");
+        return kUnknown;
     }
     if (bytesPerSec == 0) {
         return QStringLiteral("0 B/s");
@@ -22,19 +23,174 @@ QString formatRate(quint64 bytesPerSec, bool accessible)
     return formatting::bytes(bytesPerSec) + QStringLiteral("/s");
 }
 
+QString formatPercent(double percent)
+{
+    return QStringLiteral("%1%").arg(percent, 0, 'f', 1);
+}
+
 // A negative share means no GPU backend could measure this process — it
 // belongs to another user, or the only card present is driven by something
 // that reports nothing per-process. Distinct from a measured 0%.
 QString formatGpuPercent(double percent)
 {
-    if (percent < 0.0) {
-        return QStringLiteral("—");
-    }
-    return QStringLiteral("%1%").arg(percent, 0, 'f', 1);
+    return percent < 0.0 ? kUnknown : formatPercent(percent);
 }
 
-// Linux process states, spelled out rather than left as single letters.
-QString describeState(QChar state)
+QString formatGpuMemory(qint64 bytes)
+{
+    return bytes < 0 ? kUnknown : formatting::bytes(quint64(bytes));
+}
+
+bool isLeftAligned(ProcessModel::Column column)
+{
+    return column == ProcessModel::Name || column == ProcessModel::User
+        || column == ProcessModel::State || column == ProcessModel::Command;
+}
+
+} // namespace
+
+void ProcessModel::Totals::add(const ProcessInfo &p)
+{
+    // An unmeasured process (negative GPU figure, unreadable I/O) is left
+    // out of the sum rather than counted as 0; a total is unknown only when
+    // nothing in it could be measured at all.
+    const auto addMeasured = [](auto &total, auto value) {
+        if (value >= 0) {
+            total = total < 0 ? value : total + value;
+        }
+    };
+
+    cpuPercent += p.cpuPercent;
+    rssBytes += p.rssBytes;
+    sharedBytes += p.sharedBytes;
+    threads += p.threads;
+    if (p.ioAccessible) {
+        ioAccessible = true;
+        diskReadBytesPerSec += p.diskReadBytesPerSec;
+        diskWriteBytesPerSec += p.diskWriteBytesPerSec;
+    }
+    addMeasured(gpuComputePercent, p.gpuComputePercent);
+    addMeasured(gpuVideoPercent, p.gpuVideoPercent);
+    addMeasured(gpuMemoryBytes, p.gpuMemoryBytes);
+}
+
+ProcessModel::ProcessModel(QObject *parent)
+    : QAbstractItemModel(parent)
+{
+}
+
+ProcessModel::~ProcessModel() = default;
+
+bool ProcessModel::isSectionNode(const void *pointer) const
+{
+    return pointer == &m_sections[AppsSection] || pointer == &m_sections[ProcessesSection];
+}
+
+ProcessModel::Section ProcessModel::sectionOf(const void *node) const
+{
+    return node == &m_sections[AppsSection] ? AppsSection : ProcessesSection;
+}
+
+ProcessModel::Group *ProcessModel::groupOf(const QModelIndex &index) const
+{
+    if (!index.isValid() || !index.internalPointer()) {
+        return nullptr;
+    }
+    void *pointer = index.internalPointer();
+    if (!isSectionNode(pointer)) {
+        return static_cast<Group *>(pointer);
+    }
+    const SectionNode &node = *static_cast<const SectionNode *>(pointer);
+    return index.row() < int(node.groups.size()) ? node.groups[index.row()].get()
+                                                  : nullptr;
+}
+
+QModelIndex ProcessModel::index(int row, int column, const QModelIndex &parent) const
+{
+    if (row < 0 || column < 0 || column >= ColumnCount) {
+        return {};
+    }
+    if (!parent.isValid()) {
+        return row < SectionCount ? createIndex(row, column, nullptr) : QModelIndex();
+    }
+    if (!parent.internalPointer()) {
+        if (parent.row() >= SectionCount) {
+            return {};
+        }
+        const SectionNode &node = m_sections[parent.row()];
+        return row < int(node.groups.size())
+            ? createIndex(row, column, const_cast<SectionNode *>(&node))
+            : QModelIndex();
+    }
+    if (!isSectionNode(parent.internalPointer())) {
+        return {}; // process rows have no children
+    }
+    Group *group = groupOf(parent);
+    if (!group || !group->hasChildren || row >= group->members.size()) {
+        return {};
+    }
+    return createIndex(row, column, group);
+}
+
+QModelIndex ProcessModel::parent(const QModelIndex &child) const
+{
+    if (!child.isValid() || !child.internalPointer()) {
+        return {};
+    }
+    void *pointer = child.internalPointer();
+    if (isSectionNode(pointer)) {
+        return createIndex(sectionOf(pointer), 0, nullptr);
+    }
+    const auto *group = static_cast<const Group *>(pointer);
+    return createIndex(group->row, 0,
+                       const_cast<SectionNode *>(&m_sections[group->section]));
+}
+
+int ProcessModel::rowCount(const QModelIndex &parent) const
+{
+    if (!parent.isValid()) {
+        return SectionCount;
+    }
+    if (parent.column() != 0) {
+        return 0;
+    }
+    if (!parent.internalPointer()) {
+        return parent.row() < SectionCount ? int(m_sections[parent.row()].groups.size())
+                                           : 0;
+    }
+    if (!isSectionNode(parent.internalPointer())) {
+        return 0;
+    }
+    const Group *group = groupOf(parent);
+    return group && group->hasChildren ? group->members.size() : 0;
+}
+
+int ProcessModel::columnCount(const QModelIndex &parent) const
+{
+    Q_UNUSED(parent);
+    return ColumnCount;
+}
+
+const ProcessInfo *ProcessModel::processAt(const QModelIndex &index) const
+{
+    const Group *group = groupOf(index);
+    if (!group) {
+        return nullptr;
+    }
+    if (!isSectionNode(index.internalPointer())) {
+        return index.row() < group->members.size() ? &group->members.at(index.row())
+                                                   : nullptr;
+    }
+    return group->hasChildren || group->members.isEmpty() ? nullptr
+                                                          : &group->members.first();
+}
+
+int ProcessModel::appCount() const
+{
+    return int(m_sections[AppsSection].groups.size());
+}
+
+QString ProcessModel::describeState(QChar state)
 {
     switch (state.toLatin1()) {
     case 'R':
@@ -58,90 +214,6 @@ QString describeState(QChar state)
     }
 }
 
-} // namespace
-
-ProcessModel::ProcessModel(QObject *parent)
-    : QAbstractItemModel(parent)
-{
-}
-
-ProcessModel::~ProcessModel() = default;
-
-// A top-level index carries no pointer; a child index points at its group.
-ProcessModel::Group *ProcessModel::groupOf(const QModelIndex &index) const
-{
-    if (!index.isValid()) {
-        return nullptr;
-    }
-    if (auto *group = static_cast<Group *>(index.internalPointer())) {
-        return group;
-    }
-    return index.row() < int(m_groups.size()) ? m_groups[index.row()].get()
-                                              : nullptr;
-}
-
-QModelIndex ProcessModel::index(int row, int column,
-                                const QModelIndex &parent) const
-{
-    if (row < 0 || column < 0 || column >= ColumnCount) {
-        return {};
-    }
-    if (!parent.isValid()) {
-        return row < int(m_groups.size()) ? createIndex(row, column, nullptr)
-                                           : QModelIndex();
-    }
-    if (parent.internalPointer() || parent.row() >= int(m_groups.size())) {
-        return {}; // children have no children of their own
-    }
-    Group *group = m_groups[parent.row()].get();
-    if (!group->hasChildren || row >= group->members.size()) {
-        return {};
-    }
-    return createIndex(row, column, group);
-}
-
-QModelIndex ProcessModel::parent(const QModelIndex &child) const
-{
-    if (!child.isValid() || !child.internalPointer()) {
-        return {};
-    }
-    const auto *group = static_cast<const Group *>(child.internalPointer());
-    return createIndex(group->row, 0, nullptr);
-}
-
-int ProcessModel::rowCount(const QModelIndex &parent) const
-{
-    if (!parent.isValid()) {
-        return int(m_groups.size());
-    }
-    if (parent.internalPointer() || parent.column() != 0
-        || parent.row() >= int(m_groups.size())) {
-        return 0;
-    }
-    const Group &group = *m_groups[parent.row()];
-    return group.hasChildren ? group.members.size() : 0;
-}
-
-int ProcessModel::columnCount(const QModelIndex &parent) const
-{
-    Q_UNUSED(parent);
-    return ColumnCount;
-}
-
-const ProcessInfo *ProcessModel::processAt(const QModelIndex &index) const
-{
-    const Group *group = groupOf(index);
-    if (!group) {
-        return nullptr;
-    }
-    if (index.internalPointer()) {
-        return index.row() < group->members.size() ? &group->members.at(index.row())
-                                                   : nullptr;
-    }
-    return group->hasChildren || group->members.isEmpty() ? nullptr
-                                                          : &group->members.first();
-}
-
 QString ProcessModel::columnTitle(Column column)
 {
     switch (column) {
@@ -149,12 +221,20 @@ QString ProcessModel::columnTitle(Column column)
         return tr("Name");
     case Pid:
         return tr("PID");
-    case User:
-        return tr("User");
     case Cpu:
         return tr("CPU");
     case Memory:
         return tr("Memory");
+    case SharedMemory:
+        return tr("Shared memory");
+    case Disk:
+        return tr("Disk");
+    case GpuCompute:
+        return tr("GPU");
+    case GpuMemory:
+        return tr("GPU memory");
+    case User:
+        return tr("User");
     case State:
         return tr("State");
     case Nice:
@@ -165,8 +245,6 @@ QString ProcessModel::columnTitle(Column column)
         return tr("Disk read");
     case DiskWrite:
         return tr("Disk write");
-    case GpuCompute:
-        return tr("GPU");
     case GpuVideo:
         return tr("GPU video");
     case Command:
@@ -179,16 +257,35 @@ QString ProcessModel::columnTitle(Column column)
 
 bool ProcessModel::columnHiddenByDefault(Column column)
 {
+    return column >= User;
+}
+
+QString ProcessModel::formatTotal(const Totals &totals, Column column)
+{
     switch (column) {
-    case Nice:
+    case Cpu:
+        return formatPercent(totals.cpuPercent);
+    case Memory:
+        return formatting::bytes(totals.rssBytes);
+    case SharedMemory:
+        return formatting::bytes(totals.sharedBytes);
+    case Disk:
+        return formatRate(totals.diskReadBytesPerSec + totals.diskWriteBytesPerSec,
+                          totals.ioAccessible);
     case DiskRead:
+        return formatRate(totals.diskReadBytesPerSec, totals.ioAccessible);
     case DiskWrite:
+        return formatRate(totals.diskWriteBytesPerSec, totals.ioAccessible);
     case GpuCompute:
+        return formatGpuPercent(totals.gpuComputePercent);
     case GpuVideo:
-    case Command:
-        return true;
+        return formatGpuPercent(totals.gpuVideoPercent);
+    case GpuMemory:
+        return formatGpuMemory(totals.gpuMemoryBytes);
+    case Threads:
+        return QString::number(totals.threads);
     default:
-        return false;
+        return {};
     }
 }
 
@@ -198,44 +295,116 @@ QVariant ProcessModel::headerData(int section, Qt::Orientation orientation,
     if (orientation != Qt::Horizontal || section < 0 || section >= ColumnCount) {
         return {};
     }
-    if (role == Qt::DisplayRole) {
-        return columnTitle(static_cast<Column>(section));
+    const auto column = static_cast<Column>(section);
+    switch (role) {
+    case Qt::DisplayRole:
+        return columnTitle(column);
+    case TotalRole:
+        return formatTotal(m_totals, column);
+    case Qt::TextAlignmentRole:
+        return isLeftAligned(column) ? QVariant(Qt::AlignLeft | Qt::AlignVCenter)
+                                     : QVariant(Qt::AlignRight | Qt::AlignVCenter);
+    default:
+        return {};
     }
-    if (role == Qt::TextAlignmentRole && section != Name && section != User
-        && section != State && section != Command) {
-        return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+}
+
+Qt::ItemFlags ProcessModel::flags(const QModelIndex &index) const
+{
+    if (index.isValid() && !index.internalPointer()) {
+        return Qt::ItemIsEnabled;
     }
-    return {};
+    return QAbstractItemModel::flags(index);
 }
 
 QVariant ProcessModel::data(const QModelIndex &index, int role) const
 {
-    const Group *group = groupOf(index);
-    if (!group) {
+    if (!index.isValid()) {
         return {};
     }
     const auto column = static_cast<Column>(index.column());
 
     if (role == Qt::TextAlignmentRole) {
-        switch (column) {
-        case Name:
-        case User:
-        case State:
-        case Command:
-            return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
+        return isLeftAligned(column) ? QVariant(Qt::AlignLeft | Qt::AlignVCenter)
+                                     : QVariant(Qt::AlignRight | Qt::AlignVCenter);
+    }
+
+    if (!index.internalPointer()) {
+        return index.row() < SectionCount
+            ? sectionData(static_cast<Section>(index.row()), column, role)
+            : QVariant();
+    }
+
+    const Group *group = groupOf(index);
+    if (!group) {
+        return {};
+    }
+    const bool groupRow = isSectionNode(index.internalPointer());
+    const bool appGroup = group->section == AppsSection;
+
+    if (role == AppIdRole) {
+        return appGroup ? group->key.first : QString();
+    }
+    if (groupRow && appGroup) {
+        // An app row is named and iconed after its desktop entry even when
+        // it is a single process; the remaining columns come from that
+        // process or from the group totals.
+        switch (role) {
+        case RowKindRole:
+            return AppRow;
+        case IconNameRole:
+            return group->appIcon;
+        case Qt::DisplayRole:
+            if (column == Name) {
+                return group->appName;
+            }
+            break;
+        case SortRole:
+            if (column == Name) {
+                return group->appName.toLower();
+            }
+            break;
+        case Qt::ToolTipRole:
+            return group->members.size() > 1
+                ? tr("%1: %n process(es)", "group tooltip", group->members.size())
+                      .arg(group->appName)
+                : group->appName;
         default:
-            return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+            break;
         }
     }
 
     if (const ProcessInfo *p = processAt(index)) {
+        if (role == RowKindRole) {
+            return ProcessRow;
+        }
         return processData(*p, column, role);
     }
     return groupData(*group, column, role);
 }
 
-QVariant ProcessModel::processData(const ProcessInfo &p, Column column,
-                                   int role) const
+QVariant ProcessModel::sectionData(Section section, Column column, int role) const
+{
+    switch (role) {
+    case RowKindRole:
+        return SectionRow;
+    case PidRole:
+    case StartTicksRole:
+        return 0;
+    case KernelThreadRole:
+        return false;
+    case Qt::DisplayRole:
+    case SortRole:
+        if (column != Name) {
+            return QString();
+        }
+        return section == AppsSection ? tr("Apps") : tr("Processes");
+    default:
+        return {};
+    }
+}
+
+QVariant ProcessModel::processData(const ProcessInfo &p, Column column, int role) const
 {
     if (role == PidRole) {
         return p.pid;
@@ -261,12 +430,21 @@ QVariant ProcessModel::processData(const ProcessInfo &p, Column column,
             return p.name.toLower();
         case Pid:
             return p.pid;
-        case User:
-            return p.user;
         case Cpu:
             return p.cpuPercent;
         case Memory:
             return p.rssBytes;
+        case SharedMemory:
+            return p.sharedBytes;
+        case Disk:
+            return p.ioAccessible ? qint64(p.diskReadBytesPerSec + p.diskWriteBytesPerSec)
+                                  : qint64(-1);
+        case GpuCompute:
+            return p.gpuComputePercent;
+        case GpuMemory:
+            return p.gpuMemoryBytes;
+        case User:
+            return p.user;
         case State:
             return describeState(p.state);
         case Nice:
@@ -277,8 +455,6 @@ QVariant ProcessModel::processData(const ProcessInfo &p, Column column,
             return p.diskReadBytesPerSec;
         case DiskWrite:
             return p.diskWriteBytesPerSec;
-        case GpuCompute:
-            return p.gpuComputePercent;
         case GpuVideo:
             return p.gpuVideoPercent;
         case Command:
@@ -298,12 +474,20 @@ QVariant ProcessModel::processData(const ProcessInfo &p, Column column,
         return p.name;
     case Pid:
         return p.pid;
-    case User:
-        return p.user;
     case Cpu:
-        return QStringLiteral("%1%").arg(p.cpuPercent, 0, 'f', 1);
+        return formatPercent(p.cpuPercent);
     case Memory:
         return formatting::bytes(p.rssBytes);
+    case SharedMemory:
+        return formatting::bytes(p.sharedBytes);
+    case Disk:
+        return formatRate(p.diskReadBytesPerSec + p.diskWriteBytesPerSec, p.ioAccessible);
+    case GpuCompute:
+        return formatGpuPercent(p.gpuComputePercent);
+    case GpuMemory:
+        return formatGpuMemory(p.gpuMemoryBytes);
+    case User:
+        return p.user;
     case State:
         return describeState(p.state);
     case Nice:
@@ -314,8 +498,6 @@ QVariant ProcessModel::processData(const ProcessInfo &p, Column column,
         return formatRate(p.diskReadBytesPerSec, p.ioAccessible);
     case DiskWrite:
         return formatRate(p.diskWriteBytesPerSec, p.ioAccessible);
-    case GpuCompute:
-        return formatGpuPercent(p.gpuComputePercent);
     case GpuVideo:
         return formatGpuPercent(p.gpuVideoPercent);
     case Command:
@@ -329,32 +511,45 @@ QVariant ProcessModel::processData(const ProcessInfo &p, Column column,
 QVariant ProcessModel::groupData(const Group &group, Column column, int role) const
 {
     const QVector<ProcessInfo> &members = group.members;
+    const bool appGroup = group.section == AppsSection;
+    if (role == RowKindRole) {
+        return appGroup ? AppRow : GroupRow;
+    }
     // Mid-diff, a group whose every pid was replaced is briefly empty, and
     // the recursive proxy re-filters it right then. Only its key is known.
     if (members.isEmpty()) {
         if (column == Name && (role == Qt::DisplayRole || role == SortRole)) {
-            return role == SortRole ? group.key.first.toLower() : group.key.first;
+            const QString name = appGroup ? group.appName : group.key.first;
+            return role == SortRole ? name.toLower() : name;
         }
-        return role == KernelThreadRole ? QVariant(group.key.second) : QVariant();
+        if (role == KernelThreadRole) {
+            return group.key.second;
+        }
+        return role == PidRole || role == StartTicksRole ? QVariant(0) : QVariant();
     }
     const ProcessInfo &first = members.first();
+    const ProcessInfo &main = members.at(std::min(group.mainMember, int(members.size()) - 1));
 
-    // A group has no PID of its own: it cannot be signalled as one process,
-    // so End process stays disabled until a child row is picked.
-    if (role == PidRole || role == StartTicksRole) {
-        return 0;
+    // A name group has no PID of its own: it cannot be signalled as one
+    // process, so Stop stays disabled until a child row is picked. An app
+    // is stopped through its main process.
+    if (role == PidRole) {
+        return appGroup ? main.pid : 0;
+    }
+    if (role == StartTicksRole) {
+        return appGroup ? main.startTicks : 0;
     }
     if (role == KernelThreadRole) {
         return group.key.second;
     }
     if (role == Qt::ToolTipRole) {
-        return tr("%1: %n process(es)", "group tooltip", members.size())
-            .arg(first.name);
+        return tr("%1: %n process(es)", "group tooltip", members.size()).arg(first.name);
     }
     if (role != Qt::DisplayRole && role != SortRole) {
         return {};
     }
     const bool sorting = role == SortRole;
+    const Totals &t = group.totals;
 
     // A column shows a value when every member agrees on it, and is left
     // blank rather than guessed when they differ.
@@ -365,12 +560,36 @@ QVariant ProcessModel::groupData(const Group &group, Column column, int role) co
 
     switch (column) {
     case Name:
+        if (appGroup) {
+            return sorting ? group.appName.toLower() : group.appName;
+        }
         return sorting ? QVariant(first.name.toLower())
                        : QVariant(QStringLiteral("%1  (%2)").arg(first.name)
                                       .arg(members.size()));
     case Pid:
+        if (appGroup) {
+            return sorting ? QVariant(main.pid) : QVariant(main.pid);
+        }
         // Lowest member pid, so sorting by PID still orders groups sensibly.
         return sorting ? QVariant(first.pid) : QVariant(QString());
+    case Cpu:
+        return sorting ? QVariant(t.cpuPercent) : QVariant(formatPercent(t.cpuPercent));
+    case Memory:
+        return sorting ? QVariant(t.rssBytes) : QVariant(formatting::bytes(t.rssBytes));
+    case SharedMemory:
+        return sorting ? QVariant(t.sharedBytes) : QVariant(formatting::bytes(t.sharedBytes));
+    case Disk:
+        if (sorting) {
+            return t.ioAccessible ? qint64(t.diskReadBytesPerSec + t.diskWriteBytesPerSec)
+                                  : qint64(-1);
+        }
+        return formatTotal(t, Disk);
+    case GpuCompute:
+        return sorting ? QVariant(t.gpuComputePercent)
+                       : QVariant(formatGpuPercent(t.gpuComputePercent));
+    case GpuMemory:
+        return sorting ? QVariant(t.gpuMemoryBytes)
+                       : QVariant(formatGpuMemory(t.gpuMemoryBytes));
     case User:
         if (allSame([](const ProcessInfo &p) { return p.uid; })) {
             return first.user;
@@ -383,12 +602,6 @@ QVariant ProcessModel::groupData(const Group &group, Column column, int role) co
                              }
                              return int(uids.size());
                          }()));
-    case Cpu:
-        return sorting ? QVariant(group.cpuPercent)
-                       : QVariant(QStringLiteral("%1%").arg(group.cpuPercent, 0, 'f', 1));
-    case Memory:
-        return sorting ? QVariant(group.rssBytes)
-                       : QVariant(formatting::bytes(group.rssBytes));
     case State:
         return allSame([](const ProcessInfo &p) { return p.state; })
             ? describeState(first.state)
@@ -399,71 +612,69 @@ QVariant ProcessModel::groupData(const Group &group, Column column, int role) co
         }
         return sorting ? QVariant(first.nice) : QVariant(QString());
     case Threads:
-        return group.threads;
+        return t.threads;
     case DiskRead:
-        return sorting ? QVariant(group.diskReadBytesPerSec)
-                       : QVariant(formatRate(group.diskReadBytesPerSec, group.ioAccessible));
+        return sorting ? QVariant(t.diskReadBytesPerSec) : QVariant(formatTotal(t, DiskRead));
     case DiskWrite:
-        return sorting ? QVariant(group.diskWriteBytesPerSec)
-                       : QVariant(formatRate(group.diskWriteBytesPerSec, group.ioAccessible));
-    case GpuCompute:
-        return sorting ? QVariant(group.gpuComputePercent)
-                       : QVariant(formatGpuPercent(group.gpuComputePercent));
+        return sorting ? QVariant(t.diskWriteBytesPerSec) : QVariant(formatTotal(t, DiskWrite));
     case GpuVideo:
-        return sorting ? QVariant(group.gpuVideoPercent)
-                       : QVariant(formatGpuPercent(group.gpuVideoPercent));
+        return sorting ? QVariant(t.gpuVideoPercent)
+                       : QVariant(formatGpuPercent(t.gpuVideoPercent));
     case Command:
-        return QString();
+        return appGroup ? main.command : QString();
     case ColumnCount:
         break;
     }
     return {};
 }
 
-void ProcessModel::computeTotals(Group &group)
+void ProcessModel::refreshGroup(Group &group)
 {
-    group.cpuPercent = 0.0;
-    group.rssBytes = 0;
-    group.threads = 0;
-    group.diskReadBytesPerSec = 0;
-    group.diskWriteBytesPerSec = 0;
-    group.ioAccessible = false;
-    group.gpuComputePercent = -1.0;
-    group.gpuVideoPercent = -1.0;
-
-    // An unmeasured member (negative GPU share, unreadable I/O) is left out
-    // of the sum rather than counted as 0; the total is unknown only when no
-    // member could be measured at all.
-    const auto addMeasured = [](double &total, double value) {
-        if (value >= 0.0) {
-            total = total < 0.0 ? value : total + value;
-        }
-    };
-
-    for (const ProcessInfo &p : group.members) {
-        group.cpuPercent += p.cpuPercent;
-        group.rssBytes += p.rssBytes;
-        group.threads += p.threads;
-        if (p.ioAccessible) {
-            group.ioAccessible = true;
-            group.diskReadBytesPerSec += p.diskReadBytesPerSec;
-            group.diskWriteBytesPerSec += p.diskWriteBytesPerSec;
-        }
-        addMeasured(group.gpuComputePercent, p.gpuComputePercent);
-        addMeasured(group.gpuVideoPercent, p.gpuVideoPercent);
+    group.totals = Totals();
+    for (const ProcessInfo &p : std::as_const(group.members)) {
+        group.totals.add(p);
     }
+    if (group.section != AppsSection || group.members.isEmpty()) {
+        return;
+    }
+    // The main process is the earliest-started root the provider marked;
+    // failing that, the earliest member.
+    int best = -1;
+    for (int i = 0; i < group.members.size(); ++i) {
+        const ProcessInfo &p = group.members.at(i);
+        if (best < 0) {
+            best = i;
+            continue;
+        }
+        const ProcessInfo &current = group.members.at(best);
+        if (p.isAppRoot != current.isAppRoot) {
+            if (p.isAppRoot) {
+                best = i;
+            }
+            continue;
+        }
+        if (p.startTicks < current.startTicks) {
+            best = i;
+        }
+    }
+    group.mainMember = best;
+    const ProcessInfo &main = group.members.at(best);
+    group.appName = main.appName.isEmpty() ? group.key.first : main.appName;
+    group.appIcon = main.appIcon;
 }
 
-void ProcessModel::reindexGroups(int from)
+void ProcessModel::reindexGroups(Section section, int from)
 {
-    for (int row = from; row < int(m_groups.size()); ++row) {
-        m_groups[row]->row = row;
+    auto &groups = m_sections[section].groups;
+    for (int row = from; row < int(groups.size()); ++row) {
+        groups[row]->row = row;
     }
 }
 
 void ProcessModel::syncMembers(Group &group, QVector<ProcessInfo> &incoming)
 {
-    const QModelIndex groupIndex = createIndex(group.row, 0, nullptr);
+    const QModelIndex groupIndex =
+        createIndex(group.row, 0, &m_sections[group.section]);
     const bool wantChildren = incoming.size() > 1;
 
     // Becoming or ceasing to be a group swaps the whole child list at once.
@@ -491,7 +702,7 @@ void ProcessModel::syncMembers(Group &group, QVector<ProcessInfo> &incoming)
     QVector<ProcessInfo> &current = group.members;
     QSet<int> livePids;
     livePids.reserve(incoming.size());
-    for (const ProcessInfo &p : incoming) {
+    for (const ProcessInfo &p : std::as_const(incoming)) {
         livePids.insert(p.pid);
     }
 
@@ -533,59 +744,56 @@ void ProcessModel::syncMembers(Group &group, QVector<ProcessInfo> &incoming)
     }
 }
 
-void ProcessModel::setSnapshot(const ProcessSnapshot &snapshot)
+void ProcessModel::syncSection(Section section,
+                               std::map<GroupKey, QVector<ProcessInfo>> &incoming)
 {
-    // Bucket the flat, pid-sorted snapshot by key. std::map keeps the keys
-    // in the same order m_groups is held in, and each bucket stays pid-sorted
-    // because the snapshot already is.
-    std::map<GroupKey, QVector<ProcessInfo>> incoming;
-    for (const ProcessInfo &p : snapshot.processes) {
-        incoming[{p.name, p.isKernelThread}].append(p);
-    }
+    auto &groups = m_sections[section].groups;
+    const QModelIndex sectionIndex = createIndex(section, 0, nullptr);
 
-    // Remove the groups whose name has gone, in contiguous runs.
-    for (int row = int(m_groups.size()) - 1; row >= 0; --row) {
-        if (incoming.count(m_groups[row]->key)) {
+    // Remove the groups that have gone, in contiguous runs.
+    for (int row = int(groups.size()) - 1; row >= 0; --row) {
+        if (incoming.count(groups[row]->key)) {
             continue;
         }
         const int last = row;
-        while (row > 0 && !incoming.count(m_groups[row - 1]->key)) {
+        while (row > 0 && !incoming.count(groups[row - 1]->key)) {
             --row;
         }
-        beginRemoveRows(QModelIndex(), row, last);
-        m_groups.erase(m_groups.begin() + row, m_groups.begin() + last + 1);
-        reindexGroups(row);
+        beginRemoveRows(sectionIndex, row, last);
+        groups.erase(groups.begin() + row, groups.begin() + last + 1);
+        reindexGroups(section, row);
         endRemoveRows();
     }
 
     // Walk both key-sorted lists together: surviving groups have their
-    // members diffed in place, and runs of new names are inserted where they
+    // members diffed in place, and runs of new keys are inserted where they
     // keep the order.
     int row = 0;
     for (auto it = incoming.begin(); it != incoming.end(); ++it) {
-        if (row < int(m_groups.size()) && m_groups[row]->key == it->first) {
-            Group &group = *m_groups[row];
+        if (row < int(groups.size()) && groups[row]->key == it->first) {
+            Group &group = *groups[row];
             syncMembers(group, it->second);
-            computeTotals(group);
+            refreshGroup(group);
             ++row;
             continue;
         }
         std::vector<std::unique_ptr<Group>> run;
         while (it != incoming.end()
-               && (row >= int(m_groups.size()) || m_groups[row]->key != it->first)) {
+               && (row >= int(groups.size()) || groups[row]->key != it->first)) {
             auto group = std::make_unique<Group>();
             group->key = it->first;
+            group->section = section;
             group->members = std::move(it->second);
             group->hasChildren = group->members.size() > 1;
-            computeTotals(*group);
+            refreshGroup(*group);
             run.push_back(std::move(group));
             ++it;
         }
         const int count = int(run.size());
-        beginInsertRows(QModelIndex(), row, row + count - 1);
-        m_groups.insert(m_groups.begin() + row, std::make_move_iterator(run.begin()),
-                        std::make_move_iterator(run.end()));
-        reindexGroups(row);
+        beginInsertRows(sectionIndex, row, row + count - 1);
+        groups.insert(groups.begin() + row, std::make_move_iterator(run.begin()),
+                      std::make_move_iterator(run.end()));
+        reindexGroups(section, row);
         endInsertRows();
         row += count;
         if (it == incoming.end()) {
@@ -593,21 +801,54 @@ void ProcessModel::setSnapshot(const ProcessSnapshot &snapshot)
         }
         --it; // the loop's ++it re-examines the key that stopped the run
     }
+}
 
-    if (m_groups.empty()) {
-        return;
-    }
+void ProcessModel::emitAllChanged()
+{
     // Coarse notifications: the view only repaints visible rows, so this is
     // cheaper than tracking which cells actually moved. Children are only
-    // announced for groups that have any.
-    emit dataChanged(index(0, 0), index(int(m_groups.size()) - 1, ColumnCount - 1));
-    for (const auto &group : m_groups) {
-        if (group->hasChildren) {
-            const QModelIndex parent = createIndex(group->row, 0, nullptr);
-            emit dataChanged(index(0, 0, parent),
-                             index(group->members.size() - 1, ColumnCount - 1, parent));
+    // announced where there are any.
+    emit dataChanged(index(0, 0), index(SectionCount - 1, ColumnCount - 1));
+    for (int s = 0; s < SectionCount; ++s) {
+        const auto &groups = m_sections[s].groups;
+        if (groups.empty()) {
+            continue;
+        }
+        const QModelIndex sectionIndex = index(s, 0);
+        emit dataChanged(index(0, 0, sectionIndex),
+                         index(int(groups.size()) - 1, ColumnCount - 1, sectionIndex));
+        for (const auto &group : groups) {
+            if (group->hasChildren) {
+                const QModelIndex parent = createIndex(group->row, 0, &m_sections[s]);
+                emit dataChanged(index(0, 0, parent),
+                                 index(group->members.size() - 1, ColumnCount - 1, parent));
+            }
         }
     }
+    emit headerDataChanged(Qt::Horizontal, 0, ColumnCount - 1);
+}
+
+void ProcessModel::setSnapshot(const ProcessSnapshot &snapshot)
+{
+    // Bucket the flat, pid-sorted snapshot by key. std::map keeps the keys
+    // in the same order the groups are held in, and each bucket stays
+    // pid-sorted because the snapshot already is.
+    std::map<GroupKey, QVector<ProcessInfo>> apps;
+    std::map<GroupKey, QVector<ProcessInfo>> processes;
+    m_totals = Totals();
+    for (const ProcessInfo &p : snapshot.processes) {
+        m_totals.add(p);
+        if (!p.appId.isEmpty() && !p.isKernelThread) {
+            apps[{p.appId, false}].append(p);
+        } else {
+            processes[{p.name, p.isKernelThread}].append(p);
+        }
+    }
+    m_processCount = snapshot.processes.size();
+
+    syncSection(AppsSection, apps);
+    syncSection(ProcessesSection, processes);
+    emitAllChanged();
 }
 
 ProcessFilterProxy::ProcessFilterProxy(QObject *parent)
@@ -646,6 +887,17 @@ void ProcessFilterProxy::setShowKernelThreads(bool show)
     endFilterChange(Direction::Rows);
 }
 
+bool ProcessFilterProxy::lessThan(const QModelIndex &left, const QModelIndex &right) const
+{
+    // Sections stay Apps-then-Processes in either sort order. The view
+    // reverses lessThan for a descending sort, so the pin is reversed too.
+    if (!left.parent().isValid() && !right.parent().isValid()) {
+        return sortOrder() == Qt::AscendingOrder ? left.row() < right.row()
+                                                 : left.row() > right.row();
+    }
+    return QSortFilterProxyModel::lessThan(left, right);
+}
+
 bool ProcessFilterProxy::filterAcceptsRow(int sourceRow,
                                           const QModelIndex &sourceParent) const
 {
@@ -654,10 +906,13 @@ bool ProcessFilterProxy::filterAcceptsRow(int sourceRow,
         return false;
     }
 
-    const QModelIndex first = source->index(sourceRow, ProcessModel::Name,
-                                            sourceParent);
-    if (!m_showKernelThreads
-        && first.data(ProcessModel::KernelThreadRole).toBool()) {
+    const QModelIndex first = source->index(sourceRow, ProcessModel::Name, sourceParent);
+    // A section is shown through its rows, never on its own: an empty
+    // section disappears, and typing "apps" does not match every app.
+    if (first.data(ProcessModel::RowKindRole).toInt() == ProcessModel::SectionRow) {
+        return false;
+    }
+    if (!m_showKernelThreads && first.data(ProcessModel::KernelThreadRole).toBool()) {
         return false;
     }
 

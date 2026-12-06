@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <iterator>
 
+#include "appidentity.h"
+
 namespace {
 
 // Reads a whole /proc file. Deliberately uses readAll() rather than
@@ -53,6 +55,9 @@ long pageSizeBytes()
 }
 
 } // namespace
+
+ProcfsProcessProvider::ProcfsProcessProvider() = default;
+ProcfsProcessProvider::~ProcfsProcessProvider() = default;
 
 bool ProcfsProcessProvider::isAvailable() const
 {
@@ -106,6 +111,29 @@ ProcfsProcessProvider::staticsFor(int pid, quint64 startTicks)
 
     m_statics.insert(pid, statics);
     return statics;
+}
+
+ProcfsProcessProvider::CachedIdentity
+ProcfsProcessProvider::identityFor(int pid, quint64 startTicks)
+{
+    CachedIdentity &identity = m_identities[pid];
+    if (identity.startTicks != startTicks) {
+        identity = CachedIdentity{};
+        identity.startTicks = startTicks;
+    }
+    if (identity.reads >= kIdentityReads) {
+        return identity;
+    }
+    ++identity.reads;
+
+    const QString procDir = QStringLiteral("/proc/%1").arg(pid);
+    // Unreadable for other users' processes; empty is "unknown".
+    identity.exe = QFileInfo(procDir + QStringLiteral("/exe")).symLinkTarget();
+    // cgroup v2: a single "0::/user.slice/.../app-foo-123.scope" line.
+    const QByteArray cgroup = readProcFile(procDir + QStringLiteral("/cgroup")).trimmed();
+    const int slash = cgroup.lastIndexOf('/');
+    identity.cgroupUnit = slash >= 0 ? QString::fromUtf8(cgroup.mid(slash + 1)) : QString();
+    return identity;
 }
 
 ProcessSnapshot ProcfsProcessProvider::sample()
@@ -180,6 +208,18 @@ ProcessSnapshot ProcfsProcessProvider::sample()
         info.isKernelThread = statics.isKernelThread;
         if (info.isKernelThread) {
             ++snapshot.kernelThreadCount;
+        } else {
+            const CachedIdentity identity = identityFor(pid, startTicks);
+            info.exe = identity.exe;
+            info.cgroupUnit = identity.cgroupUnit;
+        }
+
+        // "size resident shared text lib data dt", in pages.
+        const QList<QByteArray> statm =
+            readProcFile(procDir + QStringLiteral("/statm")).simplified().split(' ');
+        if (statm.size() >= 3) {
+            info.sharedBytes = statm.at(2).toULongLong()
+                * static_cast<quint64>(pageSizeBytes());
         }
 
         PrevCounters counters;
@@ -228,6 +268,9 @@ ProcessSnapshot ProcfsProcessProvider::sample()
     for (auto it = m_statics.begin(); it != m_statics.end();) {
         it = current.contains(it.key()) ? std::next(it) : m_statics.erase(it);
     }
+    for (auto it = m_identities.begin(); it != m_identities.end();) {
+        it = current.contains(it.key()) ? std::next(it) : m_identities.erase(it);
+    }
 
     m_previous = std::move(current);
     m_previousTotalTicks = totalTicks;
@@ -236,5 +279,11 @@ ProcessSnapshot ProcfsProcessProvider::sample()
 
     std::sort(snapshot.processes.begin(), snapshot.processes.end(),
               [](const ProcessInfo &a, const ProcessInfo &b) { return a.pid < b.pid; });
+
+    if (!m_desktopIndex) {
+        m_desktopIndex = std::make_unique<apps::DesktopIndex>(
+            apps::DesktopIndex::load(apps::DesktopIndex::defaultDirectories()));
+    }
+    apps::assign(snapshot.processes, *m_desktopIndex, static_cast<uint>(getuid()));
     return snapshot;
 }

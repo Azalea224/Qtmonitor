@@ -46,6 +46,7 @@ struct GpuSnapshot {
 struct GpuProcessUsage {
     double graphicsPercent = -1.0;
     double videoPercent = -1.0;
+    qint64 memoryBytes = -1; // GPU memory the process has allocated
 };
 
 // Abstract GPU metrics source.

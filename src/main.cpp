@@ -4,6 +4,7 @@
 #include <QLocale>
 #include <QTranslator>
 
+#include "config.h"
 #include "mainwindow.h"
 #include "settings.h"
 
@@ -53,8 +54,15 @@ int main(int argc, char *argv[])
     const QIcon fallback(QStringLiteral(":/icons/qtmonitor.svg"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("qtmonitor"), fallback));
 
-    MainWindow window;
-    window.show();
+    int status = 0;
+    {
+        MainWindow window;
+        window.show();
+        status = app.exec();
+    } // views save their state as they are destroyed, after the event loop
 
-    return app.exec();
+    // The settings store lives for the whole process and is never destroyed,
+    // so what was written after the event loop stopped must be flushed here.
+    config::store().sync();
+    return status;
 }

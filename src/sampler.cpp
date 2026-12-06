@@ -83,6 +83,7 @@ ProcessSnapshot Sampler::sampleProcessesWithGpu()
         }
         process.gpuComputePercent = usage->graphicsPercent;
         process.gpuVideoPercent = usage->videoPercent;
+        process.gpuMemoryBytes = usage->memoryBytes;
     }
     return snapshot;
 }

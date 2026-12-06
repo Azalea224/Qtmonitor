@@ -11,13 +11,16 @@ class QMenu;
 // A header button: icon and optional label, drawn as a rounded pill when
 // hovered, pressed or checked. Painted by hand rather than styled, so it
 // looks the same under Fusion, Breeze, Kvantum or anything else. With no
-// label it is a square icon button.
+// label it is a square icon button. A filled one (setFilled) always shows
+// its pill, like an ordinary push button; the views' action rows use those.
 class PillButton : public QAbstractButton
 {
     Q_OBJECT
 
 public:
     PillButton(const QIcon &icon, const QString &text, QWidget *parent = nullptr);
+
+    void setFilled(bool filled);
 
     QSize sizeHint() const override;
 
@@ -29,6 +32,7 @@ protected:
     void focusOutEvent(QFocusEvent *event) override;
 
 private:
+    bool m_filled = false;
     bool m_hovered = false;
     // The focus ring is for keyboard users; a window's initial focus or a
     // click must not draw one.

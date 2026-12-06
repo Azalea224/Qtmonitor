@@ -218,11 +218,36 @@ bool parse(const QByteArray &json, QVector<Device> &out)
             usage.videoPercent =
                 maxMeasured(parseValue(process.value(QLatin1String("encode"))),
                             parseValue(process.value(QLatin1String("decode"))));
+            const double memory = parseValue(process.value(QLatin1String("gpu_mem_bytes_alloc")));
+            usage.memoryBytes = memory < 0.0 ? -1 : qint64(memory);
             device.processes.insert(pid, usage);
         }
         out.append(device);
     }
     return true;
+}
+
+QHash<int, GpuProcessUsage> mergeProcesses(const QVector<Device> &devices, int deviceCount)
+{
+    QHash<int, GpuProcessUsage> usage;
+    for (int i = 0; i < devices.size() && i < deviceCount; ++i) {
+        const QHash<int, GpuProcessUsage> &processes = devices.at(i).processes;
+        for (auto it = processes.cbegin(); it != processes.cend(); ++it) {
+            GpuProcessUsage &slot = usage[it.key()];
+            if (it->graphicsPercent >= 0.0) {
+                slot.graphicsPercent =
+                    qMin(100.0, qMax(slot.graphicsPercent, 0.0) + it->graphicsPercent);
+            }
+            if (it->videoPercent >= 0.0) {
+                slot.videoPercent =
+                    qMin(100.0, qMax(slot.videoPercent, 0.0) + it->videoPercent);
+            }
+            if (it->memoryBytes >= 0) {
+                slot.memoryBytes = qMax<qint64>(slot.memoryBytes, 0) + it->memoryBytes;
+            }
+        }
+    }
+    return usage;
 }
 
 QVector<QString> matchDevices(const QVector<QString> &nvtopNames,
@@ -416,24 +441,10 @@ void NvtopGpuProvider::applyDocument(const QVector<nvtop::Device> &devices)
     }
 
     m_snapshots.clear();
-    QHash<int, GpuProcessUsage> usage;
     for (int i = 0; i < devices.size() && i < m_names.size(); ++i) {
         m_snapshots.append(devices.at(i).snapshot);
-        // A process can use several cards; its shares add and saturate.
-        const QHash<int, GpuProcessUsage> &processes = devices.at(i).processes;
-        for (auto it = processes.cbegin(); it != processes.cend(); ++it) {
-            GpuProcessUsage &slot = usage[it.key()];
-            if (it->graphicsPercent >= 0.0) {
-                slot.graphicsPercent =
-                    qMin(100.0, qMax(slot.graphicsPercent, 0.0) + it->graphicsPercent);
-            }
-            if (it->videoPercent >= 0.0) {
-                slot.videoPercent =
-                    qMin(100.0, qMax(slot.videoPercent, 0.0) + it->videoPercent);
-            }
-        }
     }
-    m_processUsage = std::move(usage);
+    m_processUsage = nvtop::mergeProcesses(devices, int(m_names.size()));
     m_lastDocument.start();
     m_documentSinceStart = true;
     m_loopFailures = 0;

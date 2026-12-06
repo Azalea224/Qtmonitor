@@ -115,6 +115,9 @@ QHash<int, GpuProcessUsage> GpuRegistry::sampleProcesses()
             slot.videoPercent =
                 qMin(100.0, qMax(slot.videoPercent, 0.0) + it->videoPercent);
         }
+        if (it->memoryBytes >= 0) {
+            slot.memoryBytes = qMax<qint64>(slot.memoryBytes, 0) + it->memoryBytes;
+        }
     }
     return merged;
 }

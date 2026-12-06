@@ -4,6 +4,8 @@
 #include <QString>
 #include <QVector>
 
+#include <memory>
+
 struct ProcessInfo {
     int pid = 0;
     int ppid = 0;
@@ -28,10 +30,32 @@ struct ProcessInfo {
     // the disk columns are legitimately unknown for other users' processes.
     bool ioAccessible = false;
     bool isKernelThread = false;
-    // Phase 4 (GPU provider) fills these; negative means "not measured".
+    // Resident pages shared with other processes (file-backed and shmem),
+    // /proc/PID/statm field 3.
+    quint64 sharedBytes = 0;
+    // The sampler fills these from the GPU backends; negative means "not
+    // measured".
     double gpuComputePercent = -1.0;
     double gpuVideoPercent = -1.0;
+    qint64 gpuMemoryBytes = -1;
+
+    // Identity evidence for apps::assign: the /proc/PID/exe target (empty
+    // when it cannot be read) and the last component of the cgroup v2 path
+    // ("app-firefox-1234.scope").
+    QString exe;
+    QString cgroupUnit;
+    // Set by apps::assign. Empty appId: not part of any application.
+    QString appId;
+    QString appName;
+    QString appIcon;
+    // The application's top process: what Stop signals and what the
+    // inspector calls the main process.
+    bool isAppRoot = false;
 };
+
+namespace apps {
+class DesktopIndex;
+}
 
 struct ProcessSnapshot {
     QVector<ProcessInfo> processes; // ascending by pid
@@ -52,6 +76,9 @@ public:
 class ProcfsProcessProvider final : public IProcessProvider
 {
 public:
+    ProcfsProcessProvider();
+    ~ProcfsProcessProvider() override;
+
     bool isAvailable() const override;
     ProcessSnapshot sample() override;
 
@@ -74,13 +101,29 @@ private:
         quint64 startTicks = 0;
     };
 
+    // exe and cgroup can both change just after a process starts: a fork
+    // execs its real program, and a launcher moves the new process into its
+    // app scope. So they are re-read for a process's first few samples
+    // before being trusted for its lifetime.
+    struct CachedIdentity {
+        QString exe;
+        QString cgroupUnit;
+        quint64 startTicks = 0;
+        int reads = 0;
+    };
+    static constexpr int kIdentityReads = 3;
+
     // Returned by value: a pointer into the hash would dangle the moment a
     // later insert rehashes it.
     CachedStatics staticsFor(int pid, quint64 startTicks);
+    CachedIdentity identityFor(int pid, quint64 startTicks);
     QString userNameFor(uint uid);
 
     QHash<int, PrevCounters> m_previous;
     QHash<int, CachedStatics> m_statics;
+    QHash<int, CachedIdentity> m_identities;
+    // The desktop entries apps are matched against, read on first use.
+    std::unique_ptr<apps::DesktopIndex> m_desktopIndex;
     QHash<uint, QString> m_userNames;
     quint64 m_previousTotalTicks = 0;
     bool m_havePrevious = false;

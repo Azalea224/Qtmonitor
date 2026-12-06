@@ -14,9 +14,12 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "providers/appidentity.h"
 #include "providers/cpuprovider.h"
 #include "providers/diskprovider.h"
 #include "providers/drmgpuprovider.h"
@@ -26,6 +29,7 @@
 #include "providers/memoryprovider.h"
 #include "providers/networkprovider.h"
 #include "providers/nvtopgpuprovider.h"
+#include "providers/processdetails.h"
 
 namespace {
 
@@ -241,6 +245,14 @@ private slots:
     void sensorsRecordsParentDevice();
     void gpuSensorsListOnlyCardsHwmonCannotSee();
     void gpuSensorsKeepMeasuredZeroDistinctFromUnknown();
+
+    void appsParseApplicationUnits();
+    void appsIndexSkipsEntriesThatAreNotOpenApps();
+    void appsAssignFollowsUnitsThenParents();
+    void appsIgnoreOtherUsersAndKernelThreads();
+    void nvtopParsesProcessGpuMemory();
+    void detailsReadMainProcessFacts();
+    void detailsMarkUnreadableFields();
 };
 
 // --------------------------------------------------------------------- CPU
@@ -1314,6 +1326,237 @@ void TestProviders::gpuMergedDevicesKeepDrmOrder()
     QCOMPARE(merged.at(1).name, QStringLiteral("NVIDIA GeForce RTX 3090 Ti"));
     QVERIFY(merged.at(1).metricsAvailable);
     QCOMPARE(merged.at(2).id, QStringLiteral("nvtop:1"));
+}
+
+// --------------------------------------------------------------------- Apps
+
+namespace {
+
+// A .desktop file under <root>/<dir>/applications.
+bool writeDesktop(const QString &dir, const QString &id, const QByteArray &body)
+{
+    return writeFile(dir + QLatin1Char('/') + id + QStringLiteral(".desktop"),
+                     "[Desktop Entry]\nType=Application\n" + body);
+}
+
+ProcessInfo process(int pid, int ppid, const QString &exe, const QString &unit,
+                    quint64 startTicks = 100, uint uid = 1000)
+{
+    ProcessInfo p;
+    p.pid = pid;
+    p.ppid = ppid;
+    p.uid = uid;
+    p.exe = exe;
+    p.name = QFileInfo(exe).fileName();
+    p.command = exe;
+    p.cgroupUnit = unit;
+    p.startTicks = startTicks;
+    return p;
+}
+
+// The applications directory the app tests share: firefox, vesktop, the
+// three foot entries, and entries that must never become apps.
+QStringList seedApplications(const QString &root)
+{
+    const QString user = root + QStringLiteral("/home/applications");
+    const QString system = root + QStringLiteral("/usr/applications");
+    writeDesktop(system, QStringLiteral("firefox"),
+                 "Name=Firefox\nIcon=firefox\nExec=/usr/lib/firefox/firefox %u\n");
+    writeDesktop(system, QStringLiteral("vesktop"), "Name=Vesktop\nIcon=vesktop\nExec=vesktop\n");
+    writeDesktop(system, QStringLiteral("foot"), "Name=Foot\nIcon=foot\nExec=foot\n");
+    writeDesktop(system, QStringLiteral("foot-server"),
+                 "Name=Foot Server\nIcon=foot\nExec=foot --server\n");
+    writeDesktop(system, QStringLiteral("imv"), "Name=imv\nExec=imv %F\n");
+    writeDesktop(system, QStringLiteral("htop"), "Name=Htop\nTerminal=true\nExec=htop\n");
+    writeDesktop(system, QStringLiteral("shell"), "Name=Shell\nNoDisplay=true\nExec=myshell\n");
+    writeDesktop(system, QStringLiteral("tool"), "Name=Tool\nExec=python3 /opt/tool.py\n");
+    // A user entry shadows the system one with the same ID.
+    writeDesktop(user, QStringLiteral("firefox"),
+                 "Name=My Firefox\nIcon=firefox\nExec=/usr/lib/firefox/firefox %u\n");
+    return {user, system};
+}
+
+} // namespace
+
+void TestProviders::appsParseApplicationUnits()
+{
+    // Unit names as they appear on a real Hyprland session.
+    QCOMPARE(apps::unitApplicationIds(QStringLiteral("app-vesktop-1459.scope")),
+             QStringList{QStringLiteral("vesktop")});
+    QCOMPARE(apps::unitApplicationIds(QStringLiteral("app-vesktop@autostart.service")),
+             QStringList{QStringLiteral("vesktop")});
+    QCOMPARE(apps::unitApplicationIds(QStringLiteral("app-com.anthropic.Claude-61763.scope")),
+             QStringList{QStringLiteral("com.anthropic.Claude")});
+    QCOMPARE(apps::unitApplicationIds(
+                 QStringLiteral("app-limine\\x2dsnapper\\x2dnotify@autostart.service")),
+             QStringList{QStringLiteral("limine-snapper-notify")});
+    // A launcher prefix cannot be told apart from the ID, so both are offered.
+    QCOMPARE(apps::unitApplicationIds(QStringLiteral("app-gnome-org.gnome.Nautilus-1234.scope")),
+             (QStringList{QStringLiteral("gnome-org.gnome.Nautilus"),
+                          QStringLiteral("org.gnome.Nautilus")}));
+    // Not application units: the compositor's service holds Firefox too.
+    QVERIFY(apps::unitApplicationIds(QStringLiteral("wayland-wm@hyprland.desktop.service")).isEmpty());
+    QVERIFY(apps::unitApplicationIds(QStringLiteral("foot-server.service")).isEmpty());
+    QVERIFY(apps::unitApplicationIds(QStringLiteral("app.slice")).isEmpty());
+    QVERIFY(apps::unitApplicationIds(QStringLiteral("app-graphical.slice")).isEmpty());
+    QVERIFY(apps::unitApplicationIds(QString()).isEmpty());
+}
+
+void TestProviders::appsIndexSkipsEntriesThatAreNotOpenApps()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const apps::DesktopIndex index = apps::DesktopIndex::load(seedApplications(root.path()));
+
+    const apps::DesktopEntry *firefox = index.byExecutable(QStringLiteral("firefox"));
+    QVERIFY(firefox);
+    QCOMPARE(firefox->name, QStringLiteral("My Firefox")); // the user's copy wins
+    // foot.desktop, not foot-server.desktop, though both run "foot".
+    QCOMPARE(index.byExecutable(QStringLiteral("foot"))->id, QStringLiteral("foot"));
+    QCOMPARE(index.byExecutable(QStringLiteral("imv"))->id, QStringLiteral("imv"));
+    QVERIFY(!index.byExecutable(QStringLiteral("htop")));    // Terminal=true
+    QVERIFY(!index.byExecutable(QStringLiteral("myshell"))); // NoDisplay=true
+    QVERIFY(!index.byExecutable(QStringLiteral("python3"))); // a launcher
+    QCOMPARE(index.byId(QStringLiteral("VESKTOP"))->id, QStringLiteral("vesktop"));
+}
+
+void TestProviders::appsAssignFollowsUnitsThenParents()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const apps::DesktopIndex index = apps::DesktopIndex::load(seedApplications(root.path()));
+
+    const QString wm = QStringLiteral("wayland-wm@hyprland.desktop.service");
+    QVector<ProcessInfo> processes = {
+        process(1259, 1, QStringLiteral("/usr/lib/systemd/systemd"), QStringLiteral("init.scope"), 10),
+        process(1350, 1341, QStringLiteral("/usr/bin/Hyprland"), wm, 20),
+        process(1459, 1259, QStringLiteral("/usr/lib/vesktop/vesktop"),
+                QStringLiteral("app-vesktop-1459.scope"), 30),
+        process(1461, 1259, QStringLiteral("/usr/bin/foot"), QStringLiteral("foot-server.service"), 31),
+        process(1500, 1461, QStringLiteral("/usr/bin/bash"), QStringLiteral("foot-server.service"), 40),
+        process(1501, 1500, QStringLiteral("/usr/bin/imv"), QStringLiteral("foot-server.service"), 41),
+        process(1600, 1259, QStringLiteral("/usr/bin/pipewire"), QStringLiteral("pipewire.service"), 32),
+        // vesktop's helpers live in a second unit with the same ID.
+        process(1622, 1459, QStringLiteral("/usr/lib/vesktop/vesktop"),
+                QStringLiteral("app-vesktop@autostart.service"), 50),
+        process(3111, 1350, QStringLiteral("/usr/lib/firefox/firefox"), wm, 60),
+        process(3200, 3111, QStringLiteral("/usr/lib/firefox/firefox"), wm, 70),
+        process(4000, 1259, QStringLiteral("/opt/mystery/bin"), QStringLiteral("app-mystery-4000.scope"), 80),
+    };
+    apps::assign(processes, index, 1000);
+
+    QHash<int, ProcessInfo> byPid;
+    for (const ProcessInfo &p : std::as_const(processes)) {
+        byPid.insert(p.pid, p);
+    }
+    // Not applications: the session manager, the compositor, a service.
+    QVERIFY(byPid.value(1259).appId.isEmpty());
+    QVERIFY(byPid.value(1350).appId.isEmpty());
+    QVERIFY(byPid.value(1600).appId.isEmpty());
+    // Firefox shares the compositor's unit, so it is found by its exe, and
+    // its content process follows its parent.
+    QCOMPARE(byPid.value(3111).appId, QStringLiteral("firefox"));
+    QCOMPARE(byPid.value(3111).appName, QStringLiteral("My Firefox"));
+    QCOMPARE(byPid.value(3200).appId, QStringLiteral("firefox"));
+    // vesktop by its unit, across both of its units.
+    QCOMPARE(byPid.value(1459).appId, QStringLiteral("vesktop"));
+    QCOMPARE(byPid.value(1622).appId, QStringLiteral("vesktop"));
+    // The terminal keeps its shell and what runs in it, even a program with
+    // a visible entry of its own.
+    QCOMPARE(byPid.value(1461).appId, QStringLiteral("foot"));
+    QCOMPARE(byPid.value(1500).appId, QStringLiteral("foot"));
+    QCOMPARE(byPid.value(1501).appId, QStringLiteral("foot"));
+    // An app unit with no entry behind it is named after its ID.
+    QCOMPARE(byPid.value(4000).appId, QStringLiteral("mystery"));
+    QCOMPARE(byPid.value(4000).appName, QStringLiteral("mystery"));
+
+    // One root per application: the member whose parent is outside it.
+    QSet<int> roots;
+    for (const ProcessInfo &p : std::as_const(processes)) {
+        if (p.isAppRoot) {
+            roots.insert(p.pid);
+        }
+    }
+    QCOMPARE(roots, (QSet<int>{3111, 1459, 1461, 4000}));
+}
+
+void TestProviders::appsIgnoreOtherUsersAndKernelThreads()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const apps::DesktopIndex index = apps::DesktopIndex::load(seedApplications(root.path()));
+
+    ProcessInfo kernel = process(2, 0, QString(), QString());
+    kernel.isKernelThread = true;
+    kernel.name = QStringLiteral("firefox"); // a matching name changes nothing
+    QVector<ProcessInfo> processes = {
+        kernel,
+        process(700, 1, QStringLiteral("/usr/lib/firefox/firefox"),
+                QStringLiteral("app-firefox-700.scope"), 10, 0),
+    };
+    apps::assign(processes, index, 1000);
+    QVERIFY(processes.at(0).appId.isEmpty());
+    QVERIFY(processes.at(1).appId.isEmpty());
+    QVERIFY(!processes.at(1).isAppRoot);
+}
+
+void TestProviders::nvtopParsesProcessGpuMemory()
+{
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(readFixture(QStringLiteral("nvtop-snapshot.json")), devices));
+    QCOMPARE(devices.size(), 2);
+    // The same process holds memory on both cards; each card reports its own.
+    QCOMPARE(devices.at(0).processes.value(4242).memoryBytes, qint64(316248064));
+    QCOMPARE(devices.at(1).processes.value(4242).memoryBytes, qint64(4096));
+
+    // Merged across cards, the memory adds up rather than being dropped.
+    const QHash<int, GpuProcessUsage> merged = nvtop::mergeProcesses(devices, devices.size());
+    QCOMPARE(merged.value(4242).memoryBytes, qint64(316248064 + 4096));
+    QCOMPARE(merged.value(1350).memoryBytes, qint64(190910464));
+}
+
+void TestProviders::detailsReadMainProcessFacts()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(place(root.path(), QStringLiteral("proc-stat-t0"), QStringLiteral("proc/stat")));
+    const QString dir = root.path() + QStringLiteral("/proc/4242");
+    QVERIFY(QDir().mkpath(dir));
+    QVERIFY(QFile::link(QStringLiteral("/home/user/project"), dir + QStringLiteral("/cwd")));
+    const auto write = [&dir](const QString &name, const QByteArray &content) {
+        QFile file(dir + QLatin1Char('/') + name);
+        return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+    };
+    QVERIFY(write(QStringLiteral("oom_score"), "667\n"));
+    QVERIFY(write(QStringLiteral("oom_score_adj"), "200\n"));
+    QVERIFY(write(QStringLiteral("cgroup"),
+                  "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                  "app-vesktop-1459.scope\n"));
+
+    // 500 ticks at 100 Hz: five seconds after boot.
+    const procdetails::Details details =
+        procdetails::read(root.path(), 4242, 500, 100);
+    QVERIFY(details.cwdReadable);
+    QCOMPARE(details.cwd, QStringLiteral("/home/user/project"));
+    QVERIFY(details.oomReadable);
+    QCOMPARE(details.oomScore, 667);
+    QCOMPARE(details.oomScoreAdj, 200);
+    QVERIFY(details.cgroupPath.endsWith(QStringLiteral("/app-vesktop-1459.scope")));
+    QCOMPARE(details.startedSecsSinceEpoch, qint64(1756500005));
+}
+
+void TestProviders::detailsMarkUnreadableFields()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(QDir().mkpath(root.path() + QStringLiteral("/proc/77")));
+
+    // Nothing readable, as for another user's process: every field says so.
+    const procdetails::Details details = procdetails::read(root.path(), 77, 500, 100);
+    QVERIFY(!details.cwdReadable);
+    QVERIFY(!details.oomReadable);
+    QVERIFY(details.cgroupPath.isEmpty());
+    QCOMPARE(details.startedSecsSinceEpoch, qint64(-1));
 }
 
 QTEST_MAIN(TestProviders)

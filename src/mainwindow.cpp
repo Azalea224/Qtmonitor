@@ -21,7 +21,7 @@
 #include "settings.h"
 #include "settingsdialog.h"
 #include "tabs/performancepage.h"
-#include "tabs/processespage.h"
+#include "tabs/appspage.h"
 #include "tabs/searchable.h"
 #include "tabs/startuppage.h"
 #include "tabs/userspage.h"
@@ -52,7 +52,7 @@ MainWindow::MainWindow(QWidget *parent)
     addView(m_performancePage, QStringLiteral("performance"), Glyph::Performance,
             tr("Performance"), tr("CPU, memory, GPU, disks, network and sensors"),
             false, true);
-    addView(new ProcessesPage(m_sampler, this), QStringLiteral("apps"), Glyph::Apps,
+    addView(new AppsPage(m_sampler, this), QStringLiteral("apps"), Glyph::Apps,
             tr("Apps"), tr("Running apps and processes"), true, false);
     addView(new StartupPage(this), QStringLiteral("startup"), Glyph::Startup,
             tr("Startup"), tr("What starts with your session"), false, false);

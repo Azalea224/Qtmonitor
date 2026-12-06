@@ -30,6 +30,12 @@ PillButton::PillButton(const QIcon &icon, const QString &text,
     setAttribute(Qt::WA_Hover);
 }
 
+void PillButton::setFilled(bool filled)
+{
+    m_filled = filled;
+    update();
+}
+
 QSize PillButton::sizeHint() const
 {
     if (text().isEmpty()) {
@@ -40,7 +46,8 @@ QSize PillButton::sizeHint() const
     // Measured in the bold face so the button does not change width when it
     // becomes the checked one.
     const int textWidth = QFontMetrics(bold).horizontalAdvance(text());
-    return {kPillPaddingX * 2 + kIconSize + 8 + textWidth, kPillHeight};
+    const int iconWidth = icon().isNull() ? 0 : kIconSize + 8;
+    return {kPillPaddingX * 2 + iconWidth + textWidth, kPillHeight};
 }
 
 void PillButton::enterEvent(QEnterEvent *event)
@@ -77,11 +84,14 @@ void PillButton::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing);
 
     const QRectF pill = QRectF(rect()).adjusted(1, 2, -1, -2);
-    if (isDown()) {
+    const bool enabled = isEnabled();
+    // A filled button sits one step up the tint scale, so it reads as a
+    // button at rest and still answers hover and press.
+    if (enabled && isDown()) {
         theming::paintPill(painter, pill, palette(), theming::PillState::Pressed);
-    } else if (isChecked()) {
+    } else if (isChecked() || (m_filled && enabled && m_hovered)) {
         theming::paintPill(painter, pill, palette(), theming::PillState::Selected);
-    } else if (m_hovered) {
+    } else if (m_hovered || m_filled) {
         theming::paintPill(painter, pill, palette(), theming::PillState::Hover);
     }
     if (hasFocus() && m_keyboardFocus) {
@@ -101,14 +111,22 @@ void PillButton::paintEvent(QPaintEvent *event)
     QFont labelFont = font();
     labelFont.setBold(isChecked());
     const QFontMetrics metrics(labelFont);
-    const int contentWidth = kIconSize + 8 + metrics.horizontalAdvance(text());
+    const int iconWidth = icon().isNull() ? 0 : kIconSize + 8;
+    const int contentWidth = iconWidth + metrics.horizontalAdvance(text());
     const int x = (width() - contentWidth) / 2;
 
-    icon().paint(&painter, QRect(x, (height() - kIconSize) / 2, kIconSize, kIconSize));
+    if (iconWidth > 0) {
+        icon().paint(&painter, QRect(x, (height() - kIconSize) / 2, kIconSize, kIconSize),
+                     Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
+    }
 
     painter.setFont(labelFont);
-    painter.setPen(palette().color(QPalette::WindowText));
-    painter.drawText(QRect(x + kIconSize + 8, 0, width(), height()),
+    QColor textColor = palette().color(QPalette::WindowText);
+    if (!enabled) {
+        textColor.setAlpha(90); // fainter than secondary text: not clickable
+    }
+    painter.setPen(textColor);
+    painter.drawText(QRect(x + iconWidth, 0, width(), height()),
                      Qt::AlignLeft | Qt::AlignVCenter, text());
 }
 

@@ -54,6 +54,10 @@ qt_add_executable(qtmonitor
     src/settings.h
     src/settingsdialog.cpp
     src/settingsdialog.h
+    src/providers/appidentity.cpp
+    src/providers/appidentity.h
+    src/providers/processdetails.cpp
+    src/providers/processdetails.h
     src/providers/cpuprovider.cpp
     src/providers/cpuprovider.h
     src/providers/diskprovider.cpp
@@ -102,8 +106,14 @@ qt_add_executable(qtmonitor
     src/tabs/performancepage.h
     src/tabs/sensorspage.cpp
     src/tabs/sensorspage.h
-    src/tabs/processespage.cpp
-    src/tabs/processespage.h
+    src/tabs/appinspector.cpp
+    src/tabs/appinspector.h
+    src/tabs/appspage.cpp
+    src/tabs/appspage.h
+    src/tabs/framedtree.cpp
+    src/tabs/framedtree.h
+    src/tabs/viewheading.cpp
+    src/tabs/viewheading.h
     src/tabs/resourcecolors.h
     src/tabs/resourcepage.cpp
     src/tabs/resourcepage.h

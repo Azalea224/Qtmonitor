@@ -12,6 +12,9 @@
 
 qt_add_executable(tst_providers
     tst_providers.cpp
+    ../src/desktopfile.cpp
+    ../src/providers/appidentity.cpp
+    ../src/providers/processdetails.cpp
     ../src/providers/cpuprovider.cpp
     ../src/providers/diskprovider.cpp
     ../src/providers/drmgpuprovider.cpp

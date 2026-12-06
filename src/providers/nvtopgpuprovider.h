@@ -48,6 +48,10 @@ QVector<QString> matchDevices(const QVector<QString> &nvtopNames,
 // close with a bare "[" / "]" line, which nothing nested ever produces.
 QVector<QByteArray> takeDocuments(QByteArray &buffer);
 
+// Per-process use over the first `deviceCount` devices: a process using
+// several cards has its shares added (and saturated) and its memory summed.
+QHash<int, GpuProcessUsage> mergeProcesses(const QVector<Device> &devices, int deviceCount);
+
 } // namespace nvtop
 
 // GPU backend driven by nvtop, which covers NVIDIA (through NVML), AMD,
