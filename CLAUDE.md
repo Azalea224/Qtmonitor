@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Qtmonitor is a Qt6 Widgets (C++17) resource and task monitor for Linux with a Windows Task Manager–style layout. Target distro is Arch, but it must run correctly on **any DE/WM** (Plasma, GNOME, LXQt, Hyprland, Niri, sway…).
+
+`DEVNOTES.md` (gitignored, local-only) holds the detailed project history, settled design decisions, current status and a full file map; `ROADMAP.md` (also gitignored) holds the release plan. Read the relevant DEVNOTES section before changing a feature area. Keep its status/file map updated when work lands.
+
+## Commands
+
+```bash
+cmake -B build -G Ninja -DQTMONITOR_BUILD_TESTS=ON   # tests are OFF by default
+cmake --build build
+./build/qtmonitor
+ctest --test-dir build --output-on-failure
+```
+
+- Single test binary: `ctest --test-dir build -R providers` (or `-R processmodel`).
+- Single test function (QTest): `QT_QPA_PLATFORM=offscreen ./build/tests/tst_providers cpuDerivesPerCoreUtilisation`; `-functions` lists them.
+- After adding/changing any user-facing string: `cmake --build build --target update_translations`. CI regenerates `translations/` and fails on any diff.
+- GUI checks run only in a headless sway, never on the live desktop: `tests/tools/headless.fish start`, then `run env QT_QPA_PLATFORM=wayland $PWD/build/qtmonitor`, `shot out.png`, `click X Y`, `stop` (1280×800 output; see the script header).
+- No `CMAKE_BUILD_TYPE` default and no `-march` flags on purpose — both were tried and reverted at the user's request; don't re-add them.
+- New source files must be added explicitly to `qt_add_executable` in `CMakeLists.txt` (and to `tests/CMakeLists.txt` if a test needs them).
+
+CI (`.github/workflows/ci.yml`) runs in an `archlinux:base-devel` container: build+test, a staged `cmake --install` that asserts binary/desktop/metainfo/icon are installed, `desktop-file-validate` + `appstreamcli validate`, and the translation-freshness gate.
+
+## Architecture
+
+**Data flow:** providers (`src/providers/`) → `Sampler` (`src/sampler.*`) → tab pages (`src/tabs/`).
+
+- **Providers** read `/proc` and `/sys` directly; no daemon. Each takes a `root` string prepended to every path (empty in the app, a temp dir seeded from `tests/fixtures/` in tests). Rate calculations are counter deltas divided by an interval *passed in*, not measured, so tests assert exact values. Preserve this injectable-root pattern for any new parser.
+- **Sampler** is the single `QTimer` behind everything; it emits `cpuSampled`/`memorySampled`/`gpuSampled`/`diskSampled`/`networkSampled`/`processesSampled`. Sampling is gated by visibility: `setProcessSamplingEnabled` (Processes + Users tabs) and `setResourceSamplingEnabled` (Performance tab). It also merges GPU-backend sensors (`gpusensors`) into hwmon sensors.
+- **GPU:** `GpuRegistry` merges two backends by PCI address. `DrmGpuProvider` (sysfs + DRM fdinfo for amdgpu/i915/xe) lists every card. `NvtopGpuProvider` reads a long-lived `nvtop -l` JSON stream and is primary: its devices are matched onto DRM cards (vendor, then name words, then order — nvtop prints no PCI id), its fields win and DRM fills the unknown ones (`gpumerge::overlay`). Per-process shares come from exactly one backend per card. Values that can't be read show `—`, never a fake `0`.
+- **Processes:** `ProcessProvider` scans `/proc`; `ProcessModel` is a two-level tree (processes grouped by name under a totals row, diffed at both levels rather than reset) with `ProcessFilterProxy` for search/kernel-thread filter/raw-value sorting. CPU% is share of *total* capacity (Task Manager style).
+- **UI:** top-level `QTabWidget` (Processes, Performance, Startup Apps, Users, Details — Details is still a placeholder). The resource sidebar lives *only* inside the Performance tab (`QListWidget` nav with live `MiniGraph`s driving a `QStackedWidget` of per-resource pages). A full-app sidebar was tried and rejected.
+- **Graphs** are custom-painted (`HistoryGraph`, `MiniGraph`); Qt Charts was explicitly rejected. Colors derive from the palette; `tabs/theming.h` has helpers for secondary text and contrast checks.
+- **Settings:** `Settings` singleton over `config::store()` (QSettings, `~/.config/qtmonitor/qtmonitor.conf`; scalar prefs migrated once from the old KConfig `qtmonitorrc`). `SettingsDialog` is modeless and applies live.
+- **Privileged actions:** own processes are signalled with plain `kill()`. Only on EPERM does `ProcessControl::sendPrivileged()` escalate: `pkexec /bin/sh -c <fixed script> sh PID STARTTIME TERM|KILL`. The script is a constant, arguments are validated on both sides (PID > 1, TERM/KILL only) and it re-checks the process start time against PID reuse. The host's `/bin/sh` is used because root cannot read into a user's AppImage FUSE mount.
+
+## Hard constraints
+
+- Nothing may assume Plasma or Breeze. Icons via `QIcon::fromTheme()` with bundled `.qrc` fallbacks; theming follows the platform theme/palette, manual dark/light override only via `QPalette`. No KSysGuard, Plasma applets or `KNotification`; tray (if ever) via `QSystemTrayIcon`.
+- No KDE Frameworks: the app is pure Qt6 so the Arch package and the AppImage behave the same. KConfig, KAuth and KDesktopFile were replaced by QSettings, pkexec and `DesktopFile`; don't re-add a KF6 dependency without discussing it.
+- Zero optional dependencies is a feature. Optional tools (`nvtop`, `systemctl`, `journalctl`) are resolved once via `optionaltools`; if missing, hide the section with an inline hint — never crash.
+- Every user-facing string goes through `tr()`; `.qm` files are embedded at `:/i18n`.
+- Linux-native naming over Windows mimicry (real SIGTERM/SIGKILL names, nice values shown).

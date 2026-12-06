@@ -1,7 +1,7 @@
 name: CI
 
 # Arch is the target distribution, so the build runs on Arch rather than on
-# ubuntu-latest with a backported Qt. Qt 6.11 and KF6 are both current in the
+# ubuntu-latest with a backported Qt. Qt 6 is current in the
 # official repositories, which is exactly the configuration users install
 # into; a green build on an older Qt would prove less than nothing.
 on:
@@ -22,7 +22,6 @@ jobs:
           pacman -Syu --noconfirm --needed \
             git cmake ninja gcc \
             qt6-base qt6-tools \
-            kauth kconfig \
             hicolor-icon-theme
 
       - uses: actions/checkout@v4
@@ -90,7 +89,7 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            git cmake ninja gcc qt6-base qt6-tools kauth kconfig
+            git cmake ninja gcc qt6-base qt6-tools
 
       - uses: actions/checkout@v4
 

@@ -16,10 +16,12 @@ struct Definition {
 // The full set of optional tools. Adding one here is all that is needed for
 // it to appear in the dependency overview.
 constexpr Definition kDefinitions[] = {
-    {Tool::NvidiaSmi, "nvidia-smi",
-     QT_TRANSLATE_NOOP("optionaltools", "NVIDIA GPU metrics"), "nvidia-utils"},
+    {Tool::Nvtop, "nvtop",
+     QT_TRANSLATE_NOOP("optionaltools", "GPU metrics for every vendor"), "nvtop"},
     {Tool::Systemctl, "systemctl",
      QT_TRANSLATE_NOOP("optionaltools", "systemd user services"), "systemd"},
+    {Tool::Journalctl, "journalctl",
+     QT_TRANSLATE_NOOP("optionaltools", "service logs"), "systemd"},
 };
 
 constexpr int kToolCount = static_cast<int>(std::size(kDefinitions));

@@ -19,7 +19,7 @@ struct ProcessInfo {
     int nice = 0;
     int threads = 0;
     // /proc/PID/stat field 22. Combined with the pid this identifies a
-    // process exactly, which the privileged helper relies on to detect PID
+    // process exactly, which the privileged pkexec script relies on to detect PID
     // reuse before signalling anything.
     quint64 startTicks = 0;
     quint64 diskReadBytesPerSec = 0;

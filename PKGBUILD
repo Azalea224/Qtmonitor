@@ -1,14 +1,13 @@
 pkgname=qtmonitor-git
 pkgver=r0.0000000
 pkgrel=1
-pkgdesc="A Qt6/KF6 resource and task monitor for Linux"
+pkgdesc="A Qt6 resource and task monitor for Linux"
 arch=('x86_64')
 url="https://github.com/Azalea224/Qtmonitor"
 license=('GPL-3.0-only')
-depends=('qt6-base' 'kauth' 'kconfig' 'hicolor-icon-theme')
+depends=('qt6-base' 'nvtop' 'polkit' 'hicolor-icon-theme')
 makedepends=('cmake' 'ninja' 'git' 'qt6-tools')
-optdepends=('nvidia-utils: NVIDIA GPU metrics via nvidia-smi'
-            'hwdata: GPU model names from pci.ids'
+optdepends=('hwdata: GPU model names from pci.ids'
             'qt6-wayland: native Wayland session support')
 provides=('qtmonitor')
 conflicts=('qtmonitor')

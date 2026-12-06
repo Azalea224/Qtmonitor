@@ -10,7 +10,10 @@
 namespace optionaltools {
 
 enum class Tool {
-    NvidiaSmi, // NVIDIA GPU metrics (no sysfs equivalent for the blob driver)
+    // GPU metrics for every vendor, from `nvtop -l` (streamed JSON). The
+    // primary GPU source; without it the sysfs/DRM provider still covers
+    // amdgpu, i915 and xe, and the proprietary NVIDIA driver goes unread.
+    Nvtop,
     // There is deliberately no lm_sensors entry. One was registered from
     // Phase 1 "for the temperature work in a later phase"; when that work
     // arrived it turned out to need nothing, because everything `sensors`
@@ -23,6 +26,8 @@ enum class Tool {
     // costs nothing and keeps the startup tab working (XDG entries only) on a
     // system running some other init.
     Systemctl,
+    // Unit logs in the Services view's details.
+    Journalctl,
 };
 
 struct ToolInfo {
@@ -43,8 +48,8 @@ bool isAvailable(Tool tool);
 QString path(Tool tool);
 
 // One-line explanation to show in place of the UI section a missing tool
-// would have driven, e.g. "NVIDIA GPU metrics need nvidia-smi (package
-// nvidia-utils), which is not installed."
+// would have driven, e.g. "GPU metrics for every vendor need nvtop
+// (package nvtop), which is not installed."
 QString missingHint(Tool tool);
 
 // Every known tool with its current resolution, for an "optional

@@ -5,7 +5,7 @@
 #include <QString>
 #include <QVector>
 
-// Every user-facing preference, stored in KConfig's "General" group.
+// Every user-facing preference, stored in the "General" group of config::store().
 //
 // A singleton, because these values are read all over the widget tree — a
 // graph needs the poll interval to label its own X axis honestly — and

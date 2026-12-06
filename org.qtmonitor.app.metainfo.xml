@@ -21,7 +21,7 @@
 
   <description>
     <p>
-      A Qt6/KF6 resource and task monitor with the clear, at-a-glance layout
+      A Qt6 resource and task monitor with the clear, at-a-glance layout
       Windows Task Manager is known for, delivered as a Linux-native tool. It
       runs correctly on any desktop environment or window manager, and needs
       no monitoring daemon.

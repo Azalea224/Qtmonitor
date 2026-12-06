@@ -5,9 +5,7 @@
 #include <QTabWidget>
 #include <QToolButton>
 
-#include <KConfigGroup>
-#include <KSharedConfig>
-
+#include "config.h"
 #include "sampler.h"
 #include "settings.h"
 #include "settingsdialog.h"
@@ -103,8 +101,8 @@ void MainWindow::openSettings()
 
 void MainWindow::restoreSettings()
 {
-    const KConfigGroup group(KSharedConfig::openConfig(), QStringLiteral("MainWindow"));
-    const QByteArray geometry = group.readEntry("geometry", QByteArray());
+    const QByteArray geometry =
+        config::store().value(QStringLiteral("MainWindow/geometry")).toByteArray();
     if (!geometry.isEmpty()) {
         restoreGeometry(geometry);
     } else {
@@ -114,7 +112,5 @@ void MainWindow::restoreSettings()
 
 void MainWindow::saveSettings()
 {
-    KConfigGroup group(KSharedConfig::openConfig(), QStringLiteral("MainWindow"));
-    group.writeEntry("geometry", saveGeometry());
-    group.sync();
+    config::store().setValue(QStringLiteral("MainWindow/geometry"), saveGeometry());
 }

@@ -1,5 +1,6 @@
 #include "processespage.h"
 
+
 #include <QAction>
 #include <QCheckBox>
 #include <QEvent>
@@ -18,9 +19,8 @@
 
 #include <algorithm>
 
-#include <KConfigGroup>
-#include <KSharedConfig>
 
+#include "../config.h"
 #include "../processmodel.h"
 #include "../providers/processcontrol.h"
 #include "../sampler.h"
@@ -145,10 +145,9 @@ void ProcessesPage::changeEvent(QEvent *event)
 
 void ProcessesPage::restoreColumnState()
 {
-    const KConfigGroup group(KSharedConfig::openConfig(),
-                             QLatin1String(kConfigGroup));
-
-    const QByteArray state = group.readEntry("headerState", QByteArray());
+    const QByteArray state = config::store()
+                                 .value(QLatin1String(kConfigGroup) + QStringLiteral("/headerState"))
+                                 .toByteArray();
     // restoreState() also carries hidden sections, widths, visual order and
     // the sort indicator, so it covers the whole column configuration.
     if (!state.isEmpty() && m_view->header()->restoreState(state)) {
@@ -164,9 +163,8 @@ void ProcessesPage::restoreColumnState()
 
 void ProcessesPage::saveColumnState()
 {
-    KConfigGroup group(KSharedConfig::openConfig(), QLatin1String(kConfigGroup));
-    group.writeEntry("headerState", m_view->header()->saveState());
-    group.sync();
+    config::store().setValue(QLatin1String(kConfigGroup) + QStringLiteral("/headerState"),
+                             m_view->header()->saveState());
 }
 
 void ProcessesPage::onProcessesSampled(const ProcessSnapshot &snapshot)
@@ -224,9 +222,8 @@ void ProcessesPage::escalate(int pid, quint64 startTicks, const QString &name,
         QMessageBox::information(
             this, tr("Authentication unavailable"),
             tr("%1 belongs to another user, so signalling it requires "
-               "authorization.\n\nQtmonitor is not installed system-wide, so "
-               "the privileged helper and its polkit policy are unavailable. "
-               "Install the package to enable this.")
+               "authorization.\n\npkexec was not found. Install polkit "
+               "to enable this.")
                 .arg(name));
         return;
     }

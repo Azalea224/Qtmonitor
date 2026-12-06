@@ -20,10 +20,12 @@
 #include "providers/cpuprovider.h"
 #include "providers/diskprovider.h"
 #include "providers/drmgpuprovider.h"
+#include "providers/gpuprovider.h"
 #include "providers/gpusensors.h"
 #include "providers/hwmonprovider.h"
 #include "providers/memoryprovider.h"
 #include "providers/networkprovider.h"
+#include "providers/nvtopgpuprovider.h"
 
 namespace {
 
@@ -208,6 +210,19 @@ private slots:
     void gpuDiscoversCardNodesNotConnectors();
     void gpuSkipsNonGpuDrivers();
     void gpuMarksNvidiaUnmeasurable();
+
+    void nvtopParsesDeviceReadings();
+    void nvtopKeepsMeasuredZeroDistinctFromNull();
+    void nvtopSurvivesUnescapedCommandLine();
+    void nvtopRejectsNonJsonOutput();
+    void nvtopSplitsStreamedDocuments();
+    void nvtopMatchesByVendorBeforeOrder();
+    void nvtopMatchesIdenticalCardsInOrder();
+    void nvtopLeavesUnseenCardsUnmatched();
+    void nvtopUnknownVendorCannotTakeAConfirmedCard();
+    void nvtopSurvivesCommandLineAsLastField();
+    void gpuOverlayPrefersPrimaryFieldByField();
+    void gpuMergedDevicesKeepDrmOrder();
 
     void sensorsScalesEachChannelKind();
     void sensorsDoesNotScaleFanSpeed();
@@ -985,11 +1000,241 @@ void TestProviders::gpuSensorsKeepMeasuredZeroDistinctFromUnknown()
     QCOMPARE(readingFor(live, chipId, QStringLiteral("power1")), 36.2);
     QCOMPARE(readingFor(live, chipId, QStringLiteral("fan1")), 0.0);
 
-    // No snapshot for the card yet (nvidia-smi lags a tick): every channel is
+    // No snapshot for the card yet (nvtop lags a tick): every channel is
     // "unreadable", never a zero that would read as a measurement.
     const QVector<SensorChipSnapshot> empty = gpusensors::snapshots({}, chips);
     QCOMPARE(readingFor(empty, chipId, QStringLiteral("temp1")), -1.0);
     QCOMPARE(readingFor(empty, chipId, QStringLiteral("fan1")), -1.0);
+}
+
+// ------------------------------------------------------------------- nvtop
+
+namespace {
+
+QByteArray readFixture(const QString &name)
+{
+    QFile file(fixturePath(name));
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+GpuDeviceInfo drmCard(const QString &id, const QString &driver, const QString &name)
+{
+    GpuDeviceInfo info;
+    info.id = id;
+    info.driver = driver;
+    info.name = name;
+    return info;
+}
+
+} // namespace
+
+void TestProviders::nvtopParsesDeviceReadings()
+{
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(readFixture(QStringLiteral("nvtop-snapshot.json")), devices));
+    QCOMPARE(devices.size(), 2);
+
+    const nvtop::Device &nvidia = devices.at(0);
+    QCOMPARE(nvidia.name, QStringLiteral("NVIDIA GeForce RTX 3090 Ti"));
+    QVERIFY(nvidia.snapshot.id.isEmpty()); // assigned by matching, not parsing
+    QCOMPARE(nvidia.snapshot.busyPercent, 62.0);
+    // Encode 0%, decode 7%: the video figure is the busier block.
+    QCOMPARE(nvidia.snapshot.videoPercent, 7.0);
+    QCOMPARE(nvidia.snapshot.memTotalBytes, quint64(25757220864ull));
+    QCOMPARE(nvidia.snapshot.memUsedBytes, quint64(2311716864ull));
+    QCOMPARE(nvidia.snapshot.temperatureC, 43.0);
+    QCOMPARE(nvidia.snapshot.powerWatts, 74.0);
+    QCOMPARE(nvidia.snapshot.clockMhz, 1155.0);
+    QCOMPARE(nvidia.snapshot.fanPercent, 52.0);
+
+    QCOMPARE(nvidia.processes.size(), 3);
+    QCOMPARE(nvidia.processes.value(4242).graphicsPercent, 35.0);
+    QCOMPARE(nvidia.processes.value(4242).videoPercent, 7.0);
+}
+
+void TestProviders::nvtopKeepsMeasuredZeroDistinctFromNull()
+{
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(readFixture(QStringLiteral("nvtop-snapshot.json")), devices));
+
+    // "0%" is a reading; null is the absence of one.
+    const nvtop::Device &amd = devices.at(1);
+    QCOMPARE(amd.snapshot.busyPercent, 0.0);
+    QCOMPARE(amd.snapshot.videoPercent, -1.0);
+    QCOMPARE(amd.snapshot.powerWatts, -1.0);
+    QCOMPARE(amd.snapshot.fanPercent, -1.0);
+    QCOMPARE(amd.snapshot.temperatureC, 41.0);
+
+    const QHash<int, GpuProcessUsage> &processes = devices.at(0).processes;
+    QCOMPARE(processes.value(1350).graphicsPercent, 0.0);
+    QCOMPARE(processes.value(1350).videoPercent, 0.0);
+    QCOMPARE(processes.value(5000).graphicsPercent, -1.0);
+    QCOMPARE(processes.value(5000).videoPercent, -1.0);
+}
+
+void TestProviders::nvtopSurvivesUnescapedCommandLine()
+{
+    // The fixture's pid 4242 has a command line with raw quotes and a
+    // backslash, which is not valid JSON. Parsing it at all is the test.
+    const QByteArray raw = readFixture(QStringLiteral("nvtop-snapshot.json"));
+    QVERIFY(raw.contains("\"quoted \\ name\""));
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(raw, devices));
+    QVERIFY(devices.at(0).processes.contains(4242));
+}
+
+void TestProviders::nvtopRejectsNonJsonOutput()
+{
+    QVector<nvtop::Device> devices;
+    QVERIFY(!nvtop::parse("No GPU to monitor.\n", devices));
+    QVERIFY(!nvtop::parse("{\"device_name\": \"x\"}", devices));
+    QVERIFY(nvtop::parse("[\n]\n", devices));
+    QVERIFY(devices.isEmpty());
+}
+
+void TestProviders::nvtopSplitsStreamedDocuments()
+{
+    QByteArray buffer = "[\n  {\n   \"gpu_util\": \"1%\"\n  }\n]\n"
+                        "[\n  {\n   \"gpu_util\": \"2%\",\n   \"processes\" : [\n   ]\n  }\n]\n"
+                        "[\n  {\n   \"gpu_";
+    const QVector<QByteArray> documents = nvtop::takeDocuments(buffer);
+    QCOMPARE(documents.size(), 2);
+    // The nested, indented "]" closes the process list, not the document.
+    QVERIFY(documents.at(1).contains("\"processes\""));
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(documents.at(1), devices));
+    QCOMPARE(devices.first().snapshot.busyPercent, 2.0);
+    // The partial third array waits for the rest of its bytes.
+    QCOMPARE(buffer, QByteArray("[\n  {\n   \"gpu_"));
+}
+
+void TestProviders::nvtopMatchesByVendorBeforeOrder()
+{
+    // pci.ids names share almost nothing with marketing names, and the DRM
+    // list puts the iGPU first here. Vendor has to decide.
+    const QVector<GpuDeviceInfo> drm = {
+        drmCard(QStringLiteral("0000:0e:00.0"), QStringLiteral("amdgpu"),
+                QStringLiteral("Raphael")),
+        drmCard(QStringLiteral("0000:01:00.0"), QStringLiteral("nvidia"),
+                QStringLiteral("GA102 [GeForce RTX 3090 Ti]")),
+    };
+    const QVector<QString> ids = nvtop::matchDevices(
+        {QStringLiteral("NVIDIA GeForce RTX 3090 Ti"), QStringLiteral("AMD Radeon Graphics")},
+        drm);
+    QCOMPARE(ids, (QVector<QString>{QStringLiteral("0000:01:00.0"),
+                                    QStringLiteral("0000:0e:00.0")}));
+}
+
+void TestProviders::nvtopMatchesIdenticalCardsInOrder()
+{
+    const QVector<GpuDeviceInfo> drm = {
+        drmCard(QStringLiteral("0000:01:00.0"), QStringLiteral("nvidia"),
+                QStringLiteral("AD102 [GeForce RTX 4090]")),
+        drmCard(QStringLiteral("0000:02:00.0"), QStringLiteral("nvidia"),
+                QStringLiteral("AD102 [GeForce RTX 4090]")),
+    };
+    const QString name = QStringLiteral("NVIDIA GeForce RTX 4090");
+    QCOMPARE(nvtop::matchDevices({name, name}, drm),
+             (QVector<QString>{QStringLiteral("0000:01:00.0"),
+                               QStringLiteral("0000:02:00.0")}));
+
+    // Fewer nvtop devices than DRM cards: the first matching card is taken
+    // and the rest are left to the DRM backend.
+    QCOMPARE(nvtop::matchDevices({name}, drm),
+             (QVector<QString>{QStringLiteral("0000:01:00.0")}));
+}
+
+void TestProviders::nvtopLeavesUnseenCardsUnmatched()
+{
+    // An NVIDIA card with no DRM node (no modeset) has nothing to pair with;
+    // it must not be glued onto the AMD card instead.
+    const QVector<GpuDeviceInfo> drm = {
+        drmCard(QStringLiteral("0000:0e:00.0"), QStringLiteral("amdgpu"),
+                QStringLiteral("Raphael")),
+    };
+    QCOMPARE(nvtop::matchDevices({QStringLiteral("NVIDIA GeForce RTX 3090 Ti")}, drm),
+             (QVector<QString>{QString()}));
+}
+
+void TestProviders::nvtopUnknownVendorCannotTakeAConfirmedCard()
+{
+    // Listed first, the unrecognised device would take the NVIDIA card in a
+    // single greedy pass, and the real NVIDIA device would be left over.
+    const QVector<GpuDeviceInfo> drm = {
+        drmCard(QStringLiteral("0000:01:00.0"), QStringLiteral("nvidia"),
+                QStringLiteral("GA102 [GeForce RTX 3090 Ti]")),
+        drmCard(QStringLiteral("0000:00:02.0"), QStringLiteral("i915"),
+                QStringLiteral("Alder Lake-S GT1")),
+    };
+    QCOMPARE(nvtop::matchDevices({QStringLiteral("Mystery Accelerator"),
+                                  QStringLiteral("NVIDIA GeForce RTX 3090 Ti")},
+                                 drm),
+             (QVector<QString>{QStringLiteral("0000:00:02.0"),
+                               QStringLiteral("0000:01:00.0")}));
+}
+
+void TestProviders::nvtopSurvivesCommandLineAsLastField()
+{
+    // Blanking the value rather than dropping the line keeps the comma
+    // structure intact wherever nvtop prints the field.
+    const QByteArray json = "[\n  {\n   \"gpu_util\": \"5%\",\n   \"processes\" : [\n"
+                            "     {\n       \"pid\": \"7\",\n       \"gpu_usage\": \"3%\",\n"
+                            "       \"cmdline\": \"a \"b\" c\"\n     }\n   ]\n  }\n]\n";
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(json, devices));
+    QCOMPARE(devices.first().processes.value(7).graphicsPercent, 3.0);
+}
+
+void TestProviders::gpuOverlayPrefersPrimaryFieldByField()
+{
+    GpuSnapshot nvtopReading;
+    nvtopReading.id = QStringLiteral("0000:0e:00.0");
+    nvtopReading.busyPercent = 0.0;  // measured idle
+    nvtopReading.videoPercent = -1.0; // unknown to nvtop
+    nvtopReading.temperatureC = 41.0;
+
+    GpuSnapshot drmReading;
+    drmReading.id = nvtopReading.id;
+    drmReading.busyPercent = 30.0;
+    drmReading.videoPercent = 12.0;
+    drmReading.temperatureC = 99.0;
+    drmReading.powerWatts = 15.0;
+    drmReading.memTotalBytes = 1024;
+    drmReading.memUsedBytes = 512;
+
+    const GpuSnapshot merged = gpumerge::overlay(nvtopReading, drmReading);
+    QCOMPARE(merged.busyPercent, 0.0); // a real zero is not a gap
+    QCOMPARE(merged.videoPercent, 12.0);
+    QCOMPARE(merged.temperatureC, 41.0);
+    QCOMPARE(merged.powerWatts, 15.0);
+    QCOMPARE(merged.memTotalBytes, quint64(1024));
+    QCOMPARE(merged.memUsedBytes, quint64(512));
+}
+
+void TestProviders::gpuMergedDevicesKeepDrmOrder()
+{
+    GpuDeviceInfo drmNvidia = drmCard(QStringLiteral("0000:01:00.0"),
+                                      QStringLiteral("nvidia"), QStringLiteral("GA102"));
+    drmNvidia.metricsAvailable = false;
+    const QVector<GpuDeviceInfo> drm = {
+        drmCard(QStringLiteral("0000:0e:00.0"), QStringLiteral("amdgpu"),
+                QStringLiteral("Raphael")),
+        drmNvidia,
+    };
+
+    GpuDeviceInfo nvtopNvidia = drmCard(QStringLiteral("0000:01:00.0"),
+                                        QStringLiteral("nvidia"),
+                                        QStringLiteral("NVIDIA GeForce RTX 3090 Ti"));
+    nvtopNvidia.metricsAvailable = true;
+    GpuDeviceInfo orphan = drmCard(QStringLiteral("nvtop:1"), QStringLiteral("nvidia"),
+                                   QStringLiteral("NVIDIA T400"));
+
+    const QVector<GpuDeviceInfo> merged = gpumerge::devices(drm, {nvtopNvidia, orphan});
+    QCOMPARE(merged.size(), 3);
+    QCOMPARE(merged.at(0).name, QStringLiteral("Raphael"));
+    QCOMPARE(merged.at(1).name, QStringLiteral("NVIDIA GeForce RTX 3090 Ti"));
+    QVERIFY(merged.at(1).metricsAvailable);
+    QCOMPARE(merged.at(2).id, QStringLiteral("nvtop:1"));
 }
 
 QTEST_MAIN(TestProviders)

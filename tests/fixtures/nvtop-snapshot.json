@@ -1,0 +1,84 @@
+[
+  {
+   "device_name": "NVIDIA GeForce RTX 3090 Ti",
+   "device_architecture": "Ampere",
+   "memory_type": null,
+   "gpu_clock": "1155MHz",
+   "mem_clock": "5001MHz",
+   "temp": "43C",
+   "fan_speed": "52%",
+   "power_draw": "74W",
+   "gpu_util": "62%",
+   "encode": "0%",
+   "decode": "7%",
+   "mem_util": "8%",
+   "mem_total": "25757220864",
+   "mem_used": "2311716864",
+   "mem_free": "22970826752",
+   "processes" : [
+     {
+       "pid": "1350",
+       "cmdline": "compositor --flag",
+       "kind": "graphic",
+       "user": "user",
+       "gpu_usage": "0%",
+       "gpu_mem_bytes_alloc": "190910464",
+       "gpu_mem_usage": "1%",
+       "encode": "0%",
+       "decode": "0%"
+     },
+     {
+       "pid": "4242",
+       "cmdline": "player --title "quoted \ name"",
+       "kind": "graphic & compute",
+       "user": "user",
+       "gpu_usage": "35%",
+       "gpu_mem_bytes_alloc": "316248064",
+       "gpu_mem_usage": "1%",
+       "encode": "2%",
+       "decode": "7%"
+     },
+     {
+       "pid": "5000",
+       "cmdline": "other",
+       "kind": "compute",
+       "user": "user",
+       "gpu_usage": null,
+       "gpu_mem_bytes_alloc": "1048576",
+       "gpu_mem_usage": "0%",
+       "encode": null,
+       "decode": null
+     }
+   ]
+  },
+  {
+   "device_name": "AMD Radeon Graphics",
+   "device_architecture": null,
+   "memory_type": null,
+   "gpu_clock": "600MHz",
+   "mem_clock": null,
+   "temp": "41C",
+   "fan_speed": null,
+   "power_draw": null,
+   "gpu_util": "0%",
+   "encode": null,
+   "decode": null,
+   "mem_util": null,
+   "mem_total": "536870912",
+   "mem_used": "104857600",
+   "mem_free": "432013312",
+   "processes" : [
+     {
+       "pid": "4242",
+       "cmdline": "player",
+       "kind": "graphic",
+       "user": "user",
+       "gpu_usage": "80%",
+       "gpu_mem_bytes_alloc": "4096",
+       "gpu_mem_usage": "0%",
+       "encode": "0%",
+       "decode": "0%"
+     }
+   ]
+  }
+]

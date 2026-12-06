@@ -6,11 +6,9 @@
 #include <QProcess>
 #include <QStandardPaths>
 
-#include <KConfigGroup>
-#include <KDesktopFile>
-
 #include <algorithm>
 
+#include "../desktopfile.h"
 #include "optionaltools.h"
 
 namespace {
@@ -23,6 +21,42 @@ QString userAutostartDir()
 {
     return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
         + QStringLiteral("/autostart");
+}
+
+// What KDesktopFile::tryExec() did: TryExec, if present, must resolve to an
+// executable; otherwise the first word of Exec must. An entry whose program
+// is gone is listed as Missing rather than Enabled.
+bool programExists(const DesktopFile &desktop)
+{
+    const auto resolves = [](QString program) {
+        if (program.isEmpty()) {
+            return false;
+        }
+        if (program.startsWith(QLatin1Char('"'))) {
+            program = program.section(QLatin1Char('"'), 1, 1);
+        }
+        if (QFileInfo(program).isAbsolute()) {
+            return QFileInfo(program).isExecutable();
+        }
+        return !QStandardPaths::findExecutable(program).isEmpty();
+    };
+    const QString tryExec = desktop.value(QStringLiteral("TryExec"));
+    if (!tryExec.isEmpty()) {
+        return resolves(tryExec);
+    }
+    QString exec = desktop.value(QStringLiteral("Exec")).trimmed();
+    if (exec.startsWith(QLatin1Char('"'))) {
+        return resolves(exec);
+    }
+    // `env FOO=bar prog` is common in autostart entries.
+    QStringList words = exec.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (!words.isEmpty() && words.first() == QLatin1String("env")) {
+        words.removeFirst();
+        while (!words.isEmpty() && words.first().contains(QLatin1Char('='))) {
+            words.removeFirst();
+        }
+    }
+    return !words.isEmpty() && resolves(words.first());
 }
 
 QStringList systemAutostartDirs()
@@ -111,34 +145,29 @@ QVector<StartupEntry> StartupProvider::scanXdgAutostart() const
             }
 
             const QString path = dir.filePath(file);
-            KDesktopFile desktop(path);
-            const KConfigGroup group = desktop.desktopGroup();
+            const DesktopFile desktop(path);
 
             StartupEntry entry;
             entry.kind = StartupEntry::Kind::XdgAutostart;
             entry.id = file;
             entry.sourcePath = path;
             entry.userOwned = source.userOwned;
-            entry.name = desktop.readName();
+            entry.name = desktop.name();
             if (entry.name.isEmpty()) {
                 entry.name = QFileInfo(file).completeBaseName();
             }
-            entry.description = desktop.readComment();
-            entry.command = group.readEntry("Exec", QString());
+            entry.description = desktop.comment();
+            entry.command = desktop.value(QStringLiteral("Exec"));
 
             // Two disable conventions in the wild. Hidden= is the one the
             // spec defines; X-GNOME-Autostart-enabled= is what several
             // desktop tools write, and systemd's generator honours both.
-            const bool hidden = group.readEntry("Hidden", false);
+            const bool hidden = desktop.boolValue(QStringLiteral("Hidden"), false);
             const bool gnomeEnabled =
-                group.readEntry("X-GNOME-Autostart-enabled", true);
+                desktop.boolValue(QStringLiteral("X-GNOME-Autostart-enabled"), true);
 
-            const QStringList onlyShowIn =
-                group.readEntry("OnlyShowIn", QString())
-                    .split(QLatin1Char(';'), Qt::SkipEmptyParts);
-            const QStringList notShowIn =
-                group.readEntry("NotShowIn", QString())
-                    .split(QLatin1Char(';'), Qt::SkipEmptyParts);
+            const QStringList onlyShowIn = desktop.listValue(QStringLiteral("OnlyShowIn"));
+            const QStringList notShowIn = desktop.listValue(QStringLiteral("NotShowIn"));
 
             const auto matchesHere = [&desktops](const QStringList &list) {
                 return std::any_of(list.cbegin(), list.cend(),
@@ -159,7 +188,7 @@ QVector<StartupEntry> StartupProvider::scanXdgAutostart() const
                 entry.status = StartupEntry::Status::OtherDesktop;
                 entry.desktopRestriction =
                     tr("all except %1").arg(notShowIn.join(QStringLiteral(", ")));
-            } else if (!desktop.tryExec()) {
+            } else if (!programExists(desktop)) {
                 entry.status = StartupEntry::Status::Missing;
             } else {
                 entry.status = StartupEntry::Status::Enabled;
@@ -320,17 +349,15 @@ QString StartupProvider::setXdgEnabled(const StartupEntry &entry, bool enabled) 
                                   | QFile::ReadOther);
     }
 
-    KDesktopFile desktop(userPath);
-    KConfigGroup group = desktop.desktopGroup();
-    group.writeEntry("Hidden", !enabled);
+    DesktopFile desktop(userPath);
+    desktop.setBoolValue(QStringLiteral("Hidden"), !enabled);
     // Rewritten too, so an entry disabled by the other convention comes back.
-    if (group.hasKey("X-GNOME-Autostart-enabled") || enabled) {
-        group.writeEntry("X-GNOME-Autostart-enabled", enabled);
+    if (desktop.hasKey(QStringLiteral("X-GNOME-Autostart-enabled")) || enabled) {
+        desktop.setBoolValue(QStringLiteral("X-GNOME-Autostart-enabled"), enabled);
     }
-    group.sync();
-
-    if (!group.config()->isConfigWritable(true)) {
-        return tr("%1 is not writable.").arg(userPath);
+    const QString error = desktop.save();
+    if (!error.isEmpty()) {
+        return tr("Could not write %1: %2").arg(userPath, error);
     }
     return {};
 }

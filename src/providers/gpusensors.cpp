@@ -54,7 +54,7 @@ QVector<SensorChipInfo> chips(const QVector<GpuDeviceInfo> &gpus,
         chip.id = kChipPrefix + gpu.id;
         // Shown beside the display name where hwmon chips show their driver,
         // so a reading can be lined up against its source.
-        chip.name = QStringLiteral("nvidia-smi");
+        chip.name = QStringLiteral("nvtop");
         // The model name rather than "GPU": the amdgpu iGPU's hwmon chip is
         // already called "GPU", and two chart lines with one name would be
         // indistinguishable.

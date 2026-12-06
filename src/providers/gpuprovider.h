@@ -7,9 +7,9 @@
 #include <memory>
 #include <vector>
 
-// A GPU as the UI presents it. Identity is the PCI address because every
-// backend can report it (sysfs directly, nvidia-smi as pci.bus_id), which is
-// what lets two backends describing the same card be merged.
+// A GPU as the UI presents it. Identity is the PCI address: sysfs reports it
+// directly and nvtop devices are matched onto a DRM card to inherit it, which
+// is what lets two backends describing the same card be merged.
 struct GpuDeviceInfo {
     QString id;     // "0000:01:00.0"
     QString name;   // "NVIDIA GeForce RTX 3090 Ti"
@@ -35,7 +35,7 @@ struct GpuSnapshot {
     double temperatureC = -1.0;
     double powerWatts = -1.0;
     double clockMhz = -1.0;
-    // Percent of the fan's maximum duty, not RPM: nvidia-smi reports nothing
+    // Percent of the fan's maximum duty, not RPM: nvtop reports nothing
     // else. -1 on a fanless card and on every DRM-backed one, whose fans are
     // hwmon channels and reach the Sensors page that way.
     double fanPercent = -1.0;
@@ -78,12 +78,29 @@ public:
     virtual void setProcessSamplingEnabled(bool enabled) = 0;
 };
 
-// Owns every GPU backend and presents them as one device list.
+class DrmGpuProvider;
+class NvtopGpuProvider;
+
+namespace gpumerge {
+
+// The registry's precedence rule, in one place: every field nvtop measured
+// wins, and the DRM reading fills each field nvtop left unknown.
+GpuSnapshot overlay(const GpuSnapshot &primary, const GpuSnapshot &fallback);
+
+// nvtop's view of a card replaces the DRM one (better name, real metrics),
+// keeping the DRM card's position in the list; cards only nvtop sees are
+// appended.
+QVector<GpuDeviceInfo> devices(const QVector<GpuDeviceInfo> &drm,
+                               const QVector<GpuDeviceInfo> &nvtop);
+
+} // namespace gpumerge
+
+// Owns both GPU backends and presents them as one device list.
 //
-// Backends overlap: an NVIDIA card appears both in sysfs (as a DRM node the
-// generic backend can see but not measure) and in nvidia-smi (fully
-// measurable). Merging by PCI address keeps one row per physical card and
-// lets the backend that can actually measure it win.
+// The DRM backend enumerates every card in sysfs order and measures the ones
+// with open drivers. nvtop, when installed, measures cards of every vendor
+// and is the primary source; it prints no PCI address, so its devices are
+// matched onto the DRM cards (see nvtop::matchDevices) and merged by that id.
 class GpuRegistry
 {
 public:
@@ -101,8 +118,7 @@ public:
     void setProcessSamplingEnabled(bool enabled);
 
 private:
-    void rebuildDeviceList();
-
-    std::vector<std::unique_ptr<IGpuProvider>> m_providers;
+    std::unique_ptr<DrmGpuProvider> m_drm;
+    std::unique_ptr<NvtopGpuProvider> m_nvtop;
     QVector<GpuDeviceInfo> m_devices;
 };

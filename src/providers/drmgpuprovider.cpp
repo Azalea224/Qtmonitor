@@ -225,12 +225,19 @@ void DrmGpuProvider::discoverDevices()
         // The blob driver publishes neither utilization sysfs nodes nor DRM
         // fdinfo keys, so this backend can see the card but never measure it.
         // It is still listed: the registry replaces this entry when the
-        // nvidia-smi backend has a real one, and when that tool is missing
-        // the row survives to carry the hint.
+        // nvtop backend has a real one, and when that tool is missing the
+        // row survives to carry the hint.
         if (driver == QStringLiteral("nvidia")) {
             device.info.metricsAvailable = false;
+            // Installed but silent (no NVML, a driver mismatch) is a
+            // different problem from missing, and saying "not installed"
+            // to someone who has it would send them the wrong way.
             device.info.unavailableHint =
-                optionaltools::missingHint(optionaltools::Tool::NvidiaSmi);
+                optionaltools::isAvailable(optionaltools::Tool::Nvtop)
+                ? QCoreApplication::translate(
+                      "DrmGpuProvider",
+                      "nvtop is installed but reported no readings for this card.")
+                : optionaltools::missingHint(optionaltools::Tool::Nvtop);
         } else {
             device.info.metricsAvailable = true;
         }
@@ -401,8 +408,13 @@ void DrmGpuProvider::refreshFromFdInfo()
             const double graphicsPercent = 100.0 * graphicsNs / elapsedNs;
             const double videoPercent = 100.0 * videoNs / elapsedNs;
 
-            processUsage.graphicsPercent += graphicsPercent;
-            processUsage.videoPercent += videoPercent;
+            // Cards nvtop measures get their per-process shares from nvtop;
+            // counting them here too would double every such process. The
+            // device totals still take them, as a fallback for the merge.
+            if (!m_processExcludedDevices.contains(entry.deviceId)) {
+                processUsage.graphicsPercent += graphicsPercent;
+                processUsage.videoPercent += videoPercent;
+            }
             deviceGraphics[entry.deviceId] += graphicsPercent;
             deviceVideo[entry.deviceId] += videoPercent;
         }
@@ -535,6 +547,11 @@ QVector<GpuSnapshot> DrmGpuProvider::sample()
         snapshots.append(snapshot);
     }
     return snapshots;
+}
+
+void DrmGpuProvider::setProcessExcludedDevices(const QSet<QString> &deviceIds)
+{
+    m_processExcludedDevices = deviceIds;
 }
 
 QHash<int, GpuProcessUsage> DrmGpuProvider::sampleProcesses()

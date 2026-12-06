@@ -67,7 +67,7 @@ private:
     // the two are joined by pid here rather than inside either one.
     ProcessSnapshot sampleProcessesWithGpu();
     // hwmon readings plus the GPU-derived chips, from the GPU snapshots this
-    // tick already took rather than a second nvidia-smi round trip.
+    // tick already took rather than a second nvtop reading.
     QVector<SensorChipSnapshot> sampleSensors();
 
     QTimer *m_timer;

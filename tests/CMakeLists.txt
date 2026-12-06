@@ -5,19 +5,22 @@
 # app also links — would be the right move once there is a second test target,
 # but today it would add a build artefact to buy nothing.
 #
-# GpuRegistry is deliberately not pulled in: it constructs the nvidia-smi
-# backend, which probes PATH. DrmGpuProvider is tested on its own, and only
-# its sysfs discovery honours the injected root.
+# GpuRegistry is compiled in for its pure merge helpers but never
+# constructed: it would start nvtop. DrmGpuProvider is tested on its own, and
+# only its sysfs discovery honours the injected root; nvtop's parsing and
+# device matching are free functions driven from a fixture.
 
 qt_add_executable(tst_providers
     tst_providers.cpp
     ../src/providers/cpuprovider.cpp
     ../src/providers/diskprovider.cpp
     ../src/providers/drmgpuprovider.cpp
+    ../src/providers/gpuprovider.cpp
     ../src/providers/gpusensors.cpp
     ../src/providers/hwmonprovider.cpp
     ../src/providers/memoryprovider.cpp
     ../src/providers/networkprovider.cpp
+    ../src/providers/nvtopgpuprovider.cpp
     ../src/providers/optionaltools.cpp
 )
 
@@ -65,5 +68,26 @@ target_link_libraries(tst_processmodel PRIVATE
 add_test(NAME processmodel COMMAND tst_processmodel)
 
 set_tests_properties(processmodel PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
+
+# Settings migration and the .desktop reader/writer: pure file handling, run
+# against temporary files.
+qt_add_executable(tst_config
+    tst_config.cpp
+    ../src/config.cpp
+    ../src/desktopfile.cpp
+)
+
+target_include_directories(tst_config PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(tst_config PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+
+add_test(NAME config COMMAND tst_config)
+
+set_tests_properties(config PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )

@@ -208,6 +208,11 @@
         <source>GPU %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/providers/drmgpuprovider.cpp" line="237"/>
+        <source>nvtop is installed but reported no readings for this card.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>GpuPage</name>
@@ -308,37 +313,37 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/mainwindow.cpp" line="48"/>
+        <location filename="../src/mainwindow.cpp" line="46"/>
         <source>Processes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="49"/>
+        <location filename="../src/mainwindow.cpp" line="47"/>
         <source>Performance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="50"/>
+        <location filename="../src/mainwindow.cpp" line="48"/>
         <source>Startup Apps</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="51"/>
+        <location filename="../src/mainwindow.cpp" line="49"/>
         <source>Users</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="52"/>
+        <location filename="../src/mainwindow.cpp" line="50"/>
         <source>Details</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="57"/>
+        <location filename="../src/mainwindow.cpp" line="55"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="58"/>
+        <location filename="../src/mainwindow.cpp" line="56"/>
         <source>Update speed, units and appearance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -764,7 +769,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/processmodel.cpp" line="343"/>
+        <location filename="../src/processmodel.cpp" line="351"/>
         <source>%1: %n process(es)</source>
         <comment>group tooltip</comment>
         <translation>
@@ -773,7 +778,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/processmodel.cpp" line="371"/>
+        <location filename="../src/processmodel.cpp" line="379"/>
         <source>%n user(s)</source>
         <translation>
             <numerusform>%n user</numerusform>
@@ -790,8 +795,8 @@
     </message>
     <message>
         <location filename="../src/tabs/processespage.cpp" line="41"/>
-        <location filename="../src/tabs/processespage.cpp" line="333"/>
-        <location filename="../src/tabs/processespage.cpp" line="350"/>
+        <location filename="../src/tabs/processespage.cpp" line="330"/>
+        <location filename="../src/tabs/processespage.cpp" line="347"/>
         <source>End process</source>
         <translation type="unfinished"></translation>
     </message>
@@ -801,7 +806,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/tabs/processespage.cpp" line="183"/>
+        <location filename="../src/tabs/processespage.cpp" line="181"/>
         <source>%n process(es)</source>
         <translation>
             <numerusform>%n process</numerusform>
@@ -809,7 +814,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/tabs/processespage.cpp" line="186"/>
+        <location filename="../src/tabs/processespage.cpp" line="184"/>
         <source>%n kernel thread(s) hidden</source>
         <translation>
             <numerusform>%n kernel thread hidden</numerusform>
@@ -817,87 +822,87 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="225"/>
+        <location filename="../src/tabs/processespage.cpp" line="223"/>
         <source>Authentication unavailable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="226"/>
+        <location filename="../src/tabs/processespage.cpp" line="224"/>
         <source>%1 belongs to another user, so signalling it requires authorization.
 
-Qtmonitor is not installed system-wide, so the privileged helper and its polkit policy are unavailable. Install the package to enable this.</source>
+pkexec was not found. Install polkit to enable this.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="249"/>
+        <location filename="../src/tabs/processespage.cpp" line="246"/>
         <source>Could not signal process</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="251"/>
+        <location filename="../src/tabs/processespage.cpp" line="248"/>
         <source>Sending %1 to %2 (PID %3) failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="260"/>
+        <location filename="../src/tabs/processespage.cpp" line="257"/>
         <source>Columns</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="269"/>
+        <location filename="../src/tabs/processespage.cpp" line="266"/>
         <source> (no GPU detected)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="294"/>
+        <location filename="../src/tabs/processespage.cpp" line="291"/>
         <source>End process (SIGTERM)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="295"/>
+        <location filename="../src/tabs/processespage.cpp" line="292"/>
         <source>Kill process (SIGKILL)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="304"/>
-        <location filename="../src/tabs/processespage.cpp" line="317"/>
-        <location filename="../src/tabs/processespage.cpp" line="391"/>
+        <location filename="../src/tabs/processespage.cpp" line="301"/>
+        <location filename="../src/tabs/processespage.cpp" line="314"/>
+        <location filename="../src/tabs/processespage.cpp" line="388"/>
         <source>Kill process</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="305"/>
+        <location filename="../src/tabs/processespage.cpp" line="302"/>
         <source>Send SIGKILL to %1 (PID %2)?
 
 The process is terminated immediately and cannot save its work or clean up.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="334"/>
+        <location filename="../src/tabs/processespage.cpp" line="331"/>
         <source>Send SIGTERM to %1 (PID %2)?
 
 The process is asked to shut down and may save its work first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="370"/>
+        <location filename="../src/tabs/processespage.cpp" line="367"/>
         <source>Process already exited</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="371"/>
+        <location filename="../src/tabs/processespage.cpp" line="368"/>
         <source>%1 (PID %2) has exited but is still listed as a zombie, because its parent has not collected its exit status.
 
 It uses no CPU or memory and cannot be killed — it disappears when the parent reaps it or itself exits.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="379"/>
+        <location filename="../src/tabs/processespage.cpp" line="376"/>
         <source>Process still running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/processespage.cpp" line="380"/>
+        <location filename="../src/tabs/processespage.cpp" line="377"/>
         <source>%1 (PID %2) has not exited %3 seconds after SIGTERM.
 
 Send SIGKILL to force it to stop?</source>
@@ -1086,17 +1091,17 @@ Send SIGKILL to force it to stop?</source>
 <context>
     <name>Settings</name>
     <message>
-        <location filename="../src/settings.cpp" line="202"/>
+        <location filename="../src/settings.cpp" line="201"/>
         <source>%1 °F</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/settings.cpp" line="204"/>
+        <location filename="../src/settings.cpp" line="203"/>
         <source>%1 °C</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/settings.cpp" line="224"/>
+        <location filename="../src/settings.cpp" line="223"/>
         <source>%n second(s)</source>
         <comment>poll interval</comment>
         <translation>
@@ -1105,7 +1110,7 @@ Send SIGKILL to force it to stop?</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/settings.cpp" line="226"/>
+        <location filename="../src/settings.cpp" line="225"/>
         <source>%1 seconds</source>
         <comment>fractional poll interval</comment>
         <translation type="unfinished"></translation>
@@ -1303,37 +1308,37 @@ Runs only on: %1</source>
 <context>
     <name>StartupProvider</name>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="161"/>
+        <location filename="../src/providers/startupprovider.cpp" line="190"/>
         <source>all except %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="306"/>
+        <location filename="../src/providers/startupprovider.cpp" line="335"/>
         <source>Could not create %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="314"/>
+        <location filename="../src/providers/startupprovider.cpp" line="343"/>
         <source>Could not copy %1 to %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="333"/>
-        <source>%1 is not writable.</source>
+        <location filename="../src/providers/startupprovider.cpp" line="360"/>
+        <source>Could not write %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="341"/>
+        <location filename="../src/providers/startupprovider.cpp" line="368"/>
         <source>systemctl is not installed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="354"/>
+        <location filename="../src/providers/startupprovider.cpp" line="381"/>
         <source>systemctl %1 %2 failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/startupprovider.cpp" line="370"/>
+        <location filename="../src/providers/startupprovider.cpp" line="397"/>
         <source>Unknown startup entry type.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1396,7 +1401,7 @@ Runs only on: %1</source>
     <name>optionaltools</name>
     <message>
         <location filename="../src/providers/optionaltools.cpp" line="20"/>
-        <source>NVIDIA GPU metrics</source>
+        <source>GPU metrics for every vendor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1405,7 +1410,12 @@ Runs only on: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/optionaltools.cpp" line="75"/>
+        <location filename="../src/providers/optionaltools.cpp" line="24"/>
+        <source>service logs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/optionaltools.cpp" line="77"/>
         <source>%1 need %2 (package %3), which is not installed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1413,32 +1423,67 @@ Runs only on: %1</source>
 <context>
     <name>processcontrol</name>
     <message>
-        <location filename="../src/providers/processcontrol.cpp" line="91"/>
-        <source>Qtmonitor is not installed system-wide, so it cannot ask for authorization. The privileged helper and its polkit policy are only present after installing the package.</source>
+        <location filename="../src/providers/processcontrol.cpp" line="119"/>
+        <source>pkexec was not found, so Qtmonitor cannot ask for authorization. Install polkit to end other users&apos; processes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/processcontrol.cpp" line="111"/>
-        <source>The authorization action is not registered on this system.</source>
+        <location filename="../src/providers/processcontrol.cpp" line="130"/>
+        <source>Process IDs 0 and 1 are not valid targets.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/processcontrol.cpp" line="150"/>
+        <location filename="../src/providers/processcontrol.cpp" line="155"/>
+        <source>The authorization helper crashed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="170"/>
+        <source>Authorization failed. Is a polkit authentication agent running?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="174"/>
+        <source>The request was refused as malformed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="177"/>
+        <source>Process %1 no longer exists.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="180"/>
+        <source>Process %1 is not the process that was selected — the PID has been reused. Nothing was signalled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="186"/>
+        <source>Could not signal process %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="198"/>
+        <source>pkexec could not be started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/providers/processcontrol.cpp" line="208"/>
         <source>Signal sent.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/processcontrol.cpp" line="152"/>
+        <location filename="../src/providers/processcontrol.cpp" line="210"/>
         <source>Not permitted — this process belongs to another user.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/processcontrol.cpp" line="156"/>
+        <location filename="../src/providers/processcontrol.cpp" line="214"/>
         <source>The process has already exited.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/providers/processcontrol.cpp" line="161"/>
+        <location filename="../src/providers/processcontrol.cpp" line="219"/>
         <source>Could not signal the process.</source>
         <translation type="unfinished"></translation>
     </message>

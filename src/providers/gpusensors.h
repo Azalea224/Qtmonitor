@@ -15,7 +15,7 @@
 //
 // A GPU that does have a hwmon chip (amdgpu, nouveau, a discrete i915/xe) is
 // skipped, matched by PCI address: it already reaches the page through hwmon,
-// with limits and labels nvidia-smi cannot supply.
+// with limits and labels nvtop cannot supply.
 namespace gpusensors {
 
 // Called once at startup, after both device lists are enumerated.

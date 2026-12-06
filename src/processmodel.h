@@ -45,7 +45,7 @@ public:
     static constexpr int SortRole = Qt::UserRole;
     static constexpr int PidRole = Qt::UserRole + 1;
     static constexpr int KernelThreadRole = Qt::UserRole + 2;
-    // Passed to the privileged helper so it can reject a reused PID.
+    // Passed to the privileged pkexec script so it can reject a reused PID.
     static constexpr int StartTicksRole = Qt::UserRole + 3;
 
     explicit ProcessModel(QObject *parent = nullptr);

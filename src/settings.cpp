@@ -4,8 +4,7 @@
 #include <QPalette>
 #include <QStyleHints>
 
-#include <KConfigGroup>
-#include <KSharedConfig>
+#include "config.h"
 
 #include <algorithm>
 
@@ -18,9 +17,9 @@ constexpr const char *kGroup = "General";
 constexpr int kMinIntervalMsec = 250;
 constexpr int kMaxIntervalMsec = 10000;
 
-KConfigGroup configGroup()
+QString key(const char *name)
 {
-    return KConfigGroup(KSharedConfig::openConfig(), QLatin1String(kGroup));
+    return QLatin1String(kGroup) + QLatin1Char('/') + QLatin1String(name);
 }
 
 // Both overrides are spelled out rather than derived from a style, because a
@@ -71,14 +70,14 @@ QPalette buildPalette(bool dark)
 Settings::Settings()
     : m_systemPalette(QApplication::palette())
 {
-    const KConfigGroup group = configGroup();
-    m_pollIntervalMsec = std::clamp(group.readEntry("pollIntervalMsec", 1000),
+    const QSettings &group = config::store();
+    m_pollIntervalMsec = std::clamp(group.value(key("pollIntervalMsec"), 1000).toInt(),
                                     kMinIntervalMsec, kMaxIntervalMsec);
-    m_temperatureUnit = group.readEntry("temperatureUnit", QString()) == QLatin1String("F")
+    m_temperatureUnit = group.value(key("temperatureUnit")).toString() == QLatin1String("F")
         ? TemperatureUnit::Fahrenheit
         : TemperatureUnit::Celsius;
 
-    const QString theme = group.readEntry("theme", QString());
+    const QString theme = group.value(key("theme")).toString();
     if (theme == QLatin1String("light")) {
         m_theme = Theme::Light;
     } else if (theme == QLatin1String("dark")) {
@@ -87,7 +86,7 @@ Settings::Settings()
         m_theme = Theme::System;
     }
 
-    m_showKernelThreads = group.readEntry("showKernelThreads", false);
+    m_showKernelThreads = group.value(key("showKernelThreads"), false).toBool();
 }
 
 Settings &Settings::instance()
@@ -104,8 +103,8 @@ void Settings::setPollIntervalMsec(int msec)
     }
     m_pollIntervalMsec = clamped;
 
-    KConfigGroup group = configGroup();
-    group.writeEntry("pollIntervalMsec", clamped);
+    QSettings &group = config::store();
+    group.setValue(key("pollIntervalMsec"), clamped);
     group.sync();
 
     emit pollIntervalChanged(clamped);
@@ -118,10 +117,10 @@ void Settings::setTemperatureUnit(TemperatureUnit unit)
     }
     m_temperatureUnit = unit;
 
-    KConfigGroup group = configGroup();
-    group.writeEntry("temperatureUnit",
-                     unit == TemperatureUnit::Fahrenheit ? QStringLiteral("F")
-                                                         : QStringLiteral("C"));
+    QSettings &group = config::store();
+    group.setValue(key("temperatureUnit"),
+                   unit == TemperatureUnit::Fahrenheit ? QStringLiteral("F")
+                                                       : QStringLiteral("C"));
     group.sync();
 
     emit temperatureUnitChanged();
@@ -134,16 +133,16 @@ void Settings::setTheme(Theme theme)
     }
     m_theme = theme;
 
-    KConfigGroup group = configGroup();
+    QSettings &group = config::store();
     switch (theme) {
     case Theme::Light:
-        group.writeEntry("theme", QStringLiteral("light"));
+        group.setValue(key("theme"), QStringLiteral("light"));
         break;
     case Theme::Dark:
-        group.writeEntry("theme", QStringLiteral("dark"));
+        group.setValue(key("theme"), QStringLiteral("dark"));
         break;
     case Theme::System:
-        group.writeEntry("theme", QStringLiteral("system"));
+        group.setValue(key("theme"), QStringLiteral("system"));
         break;
     }
     group.sync();
@@ -158,8 +157,8 @@ void Settings::setShowKernelThreads(bool show)
     }
     m_showKernelThreads = show;
 
-    KConfigGroup group = configGroup();
-    group.writeEntry("showKernelThreads", show);
+    QSettings &group = config::store();
+    group.setValue(key("showKernelThreads"), show);
     group.sync();
 
     emit showKernelThreadsChanged(show);

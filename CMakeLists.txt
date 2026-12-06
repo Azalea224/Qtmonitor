@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 project(qtmonitor
     VERSION 0.1.0
-    DESCRIPTION "A Qt6/KF6 resource and task monitor for Linux"
+    DESCRIPTION "A Qt6 resource and task monitor for Linux"
     LANGUAGES CXX
 )
 
@@ -26,13 +26,15 @@ if(QTMONITOR_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
 endif()
-find_package(KF6Auth REQUIRED)
-find_package(KF6Config REQUIRED)
 
 qt_standard_project_setup()
 
 qt_add_executable(qtmonitor
     src/main.cpp
+    src/config.cpp
+    src/config.h
+    src/desktopfile.cpp
+    src/desktopfile.h
     src/formatting.h
     src/mainwindow.cpp
     src/mainwindow.h
@@ -62,8 +64,8 @@ qt_add_executable(qtmonitor
     src/providers/memoryprovider.h
     src/providers/networkprovider.cpp
     src/providers/networkprovider.h
-    src/providers/nvidiagpuprovider.cpp
-    src/providers/nvidiagpuprovider.h
+    src/providers/nvtopgpuprovider.cpp
+    src/providers/nvtopgpuprovider.h
     src/providers/optionaltools.cpp
     src/providers/optionaltools.h
     src/providers/processcontrol.cpp
@@ -108,93 +110,14 @@ target_link_libraries(qtmonitor PRIVATE
     Qt6::Widgets
     Qt6::DBus
     Qt6::Network
-    KF6::AuthCore
-    KF6::ConfigCore
-    KF6::ConfigGui
 )
 
 # Translations. The .qm files are compiled from the catalogs below and
 # embedded in the binary under :/i18n, so a translated build is one file with
 # no runtime lookup path to get wrong. `cmake --build build --target
 # update_translations` re-runs lupdate over the sources to refresh them.
-#
-# The helper is deliberately excluded: it runs as root under D-Bus activation,
-# where the invoking user's locale is not in the environment, so its few
-# refusal strings stay in English rather than being translated unreliably.
 qt_add_translations(qtmonitor
     TS_FILES translations/qtmonitor_en.ts
-)
-
-# ---------------------------------------------------------------------------
-# Privileged helper (KAuth + polkit)
-#
-# Signalling another user's process needs root. The helper is a separate,
-# minimal binary run by the KAuth D-Bus backend after polkit authorizes the
-# action; the GUI itself never escalates.
-#
-# The kauth_install_helper_files() macro is deliberately NOT used: it depends
-# on ECM's KDE_INSTALL_DBUSDIR variables, and this project does not pull in
-# extra-cmake-modules. The two D-Bus files are configured from KAuth's own
-# stub templates instead, which is exactly what that macro does internally.
-# ---------------------------------------------------------------------------
-
-set(QTMONITOR_HELPER_ID "org.qtmonitor")
-set(QTMONITOR_HELPER_TARGET "qtmonitor_helper")
-
-# polkit and the D-Bus system bus only read /usr and /etc, so KAuth hardcodes
-# /usr for the policy directory. Installing the rest under a different prefix
-# would scatter the pieces and silently break escalation.
-if(NOT CMAKE_INSTALL_PREFIX STREQUAL "/usr")
-    message(WARNING
-        "CMAKE_INSTALL_PREFIX is '${CMAKE_INSTALL_PREFIX}', but polkit and the "
-        "D-Bus system bus only read from /usr and /etc. The privileged helper "
-        "will be installed under that prefix while its policy goes to "
-        "${KAUTH_POLICY_FILES_INSTALL_DIR}, so signalling other users' "
-        "processes will not work. Configure with -DCMAKE_INSTALL_PREFIX=/usr.")
-endif()
-
-qt_add_executable(${QTMONITOR_HELPER_TARGET}
-    src/helper/main.cpp
-    src/helper/qtmonitorhelper.cpp
-    src/helper/qtmonitorhelper.h
-)
-
-# Core only: the privileged binary must not drag in a GUI stack.
-target_link_libraries(${QTMONITOR_HELPER_TARGET} PRIVATE
-    Qt6::Core
-    KF6::AuthCore
-)
-
-install(TARGETS ${QTMONITOR_HELPER_TARGET}
-    DESTINATION ${KAUTH_HELPER_INSTALL_DIR}
-)
-
-# polkit action definition, generated from the .actions file.
-kauth_install_actions(${QTMONITOR_HELPER_ID}
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/helper/org.qtmonitor.actions
-)
-
-# D-Bus: a policy letting root own the helper's bus name and everyone send to
-# it, plus a service file so the system bus can activate it on demand.
-set(HELPER_ID "${QTMONITOR_HELPER_ID}")
-set(HELPER_TARGET "${QTMONITOR_HELPER_TARGET}")
-set(HELPER_USER "root")
-configure_file(${KAUTH_STUB_FILES_DIR}/dbus_policy.stub
-               ${CMAKE_CURRENT_BINARY_DIR}/${QTMONITOR_HELPER_ID}.conf @ONLY)
-configure_file(${KAUTH_STUB_FILES_DIR}/dbus_service.stub
-               ${CMAKE_CURRENT_BINARY_DIR}/${QTMONITOR_HELPER_ID}.service @ONLY)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${QTMONITOR_HELPER_ID}.conf
-    DESTINATION share/dbus-1/system.d
-)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${QTMONITOR_HELPER_ID}.service
-    DESTINATION share/dbus-1/system-services
-)
-
-# The GUI checks for these before offering to authenticate, so that running
-# from the build directory reports "not installed" instead of failing oddly.
-target_compile_definitions(qtmonitor PRIVATE
-    QTMONITOR_KAUTH_HELPER_PATH="${KAUTH_HELPER_INSTALL_ABSOLUTE_DIR}/${QTMONITOR_HELPER_TARGET}"
-    QTMONITOR_KAUTH_POLICY_PATH="${KAUTH_POLICY_FILES_INSTALL_DIR}/${QTMONITOR_HELPER_ID}.policy"
 )
 
 install(TARGETS qtmonitor

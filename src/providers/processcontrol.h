@@ -6,8 +6,8 @@
 
 class QObject;
 
-// Sending signals to processes. Phase 3a covers processes we own; the
-// NotPermitted result is the hook Phase 3b escalates through KAuth/polkit.
+// Sending signals to processes. Our own are signalled directly; a
+// NotPermitted result is escalated through pkexec and polkit.
 namespace processcontrol {
 
 enum class Result {
@@ -39,16 +39,16 @@ bool isZombie(int pid);
 QString describe(Result result);
 QString signalName(Signal signal);
 
-// Escalated send, for processes this session does not own. Routed through a
-// KAuth helper so polkit presents its standard authentication dialog.
+// Escalated send, for processes this session does not own. Routed through
+// pkexec so polkit presents its standard authentication dialog.
 //
 // Asynchronous on purpose: the prompt stays up for as long as the user takes
 // to authenticate, and blocking the GUI thread on a nested event loop for
 // that is a re-entrancy trap. `context` scopes the callback — if it is
 // destroyed first, the callback is dropped.
 //
-// startTicks comes from ProcessInfo::startTicks and lets the helper confirm
-// the PID still refers to the same process before signalling it.
+// startTicks comes from ProcessInfo::startTicks and lets the root-side
+// script confirm the PID still refers to the same process before signalling.
 //
 // `denied` distinguishes the user cancelling or failing authentication from
 // the action failing after a successful authentication.
@@ -62,9 +62,8 @@ void sendPrivileged(int pid, Signal signal, quint64 startTicks,
                     QObject *context,
                     std::function<void(const PrivilegedOutcome &)> done);
 
-// Whether a privileged backend is usable at all. False means the helper or
-// its polkit policy is not installed, e.g. running straight from the build
-// directory, and the UI should say so rather than appearing to hang.
+// Whether a privileged backend is usable at all. False means pkexec is not
+// installed, and the UI should say so rather than appearing to hang.
 bool privilegedBackendAvailable();
 
 } // namespace processcontrol

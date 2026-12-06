@@ -15,7 +15,7 @@ struct SensorChannelInfo {
         Power,
         Current,
         // Fan duty as a percentage of the fan's maximum. hwmon itself never
-        // produces this (its fans are RPM); it exists for nvidia-smi, which
+        // produces this (its fans are RPM); it exists for nvtop, which
         // reports the NVIDIA card's fan only as a percentage. See gpusensors.
         FanDuty,
     };

@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QHash>
+#include <QSet>
 #include <QString>
 
 #include "gpuprovider.h"
@@ -27,7 +28,7 @@
 //
 // NVIDIA's proprietary driver is a deliberate non-participant: its DRM fds
 // carry no drm-* keys at all (verified on 610.57.04), so cards bound to it
-// are reported with metricsAvailable=false and left to the nvidia-smi
+// are reported with metricsAvailable=false and left to the nvtop
 // backend.
 class DrmGpuProvider final : public IGpuProvider
 {
@@ -42,6 +43,10 @@ public:
     QVector<GpuSnapshot> sample() override;
     QHash<int, GpuProcessUsage> sampleProcesses() override;
     void setProcessSamplingEnabled(bool enabled) override;
+
+    // Cards whose per-process shares another backend reports. Their clients
+    // still feed the derived device totals, but no longer the process map.
+    void setProcessExcludedDevices(const QSet<QString> &deviceIds);
 
 private:
     struct Device {
@@ -81,6 +86,7 @@ private:
 
     QHash<QString, EngineCounters> m_previousClients; // key: deviceId/clientId
     QHash<int, GpuProcessUsage> m_processUsage;
+    QSet<QString> m_processExcludedDevices;
     QHash<QString, double> m_derivedBusyPercent;  // by device id
     QHash<QString, double> m_derivedVideoPercent; // by device id
 
