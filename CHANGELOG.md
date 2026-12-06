@@ -2,6 +2,14 @@
 
 Each release's section is its GitHub release notes (`.github/workflows/release.yml`).
 
+## 0.3.2 — 2026-12-06
+
+### Fixed
+- AppImage: when the desktop's Qt theme can't be loaded from inside the
+  AppImage (qtengine, KDE's or LXQt's theme plugin, all built against the
+  system's Qt), it now uses the bundled portal theme, so it follows the
+  desktop's dark/light preference instead of coming up light.
+
 ## 0.3.1 — 2026-12-06
 
 Batteries, swap on the Memory page, and a CPU grid that fits the window.

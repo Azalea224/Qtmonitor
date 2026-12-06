@@ -6,7 +6,7 @@
 # in (packaging/arch/build.sh).
 
 pkgname=qtmonitor
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc='A Qt6 resource and task monitor for Linux'
 arch=('x86_64')

@@ -116,6 +116,14 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.3.2" date="2026-12-06">
+      <description>
+        <p>
+          The AppImage now follows the desktop's dark or light preference when it
+          cannot load the desktop's own Qt theme.
+        </p>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-06">
       <description>
         <p>
