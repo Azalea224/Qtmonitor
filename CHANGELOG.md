@@ -2,7 +2,9 @@
 
 Each release's section is its GitHub release notes (`.github/workflows/release.yml`).
 
-## Unreleased
+## 0.3.1 — 2026-12-06
+
+Batteries, swap on the Memory page, and a CPU grid that fits the window.
 
 ### Added
 - **Batteries** in the Performance view: laptop batteries and peripherals

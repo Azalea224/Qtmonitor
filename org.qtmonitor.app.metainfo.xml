@@ -116,6 +116,19 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.3.1" date="2026-12-06">
+      <description>
+        <p>
+          Batteries, swap and a CPU grid that fits the window.
+        </p>
+        <ul>
+          <li>Battery pages for laptop batteries and peripherals such as headsets and game controllers</li>
+          <li>A swap graph on the Memory page, with compressed-swap (zram) details</li>
+          <li>zram swap is no longer listed as a disk</li>
+          <li>The per-processor CPU graphs arrange themselves to fit the window</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-06">
       <description>
         <p>
