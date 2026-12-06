@@ -2,6 +2,8 @@
 
 #include <QWidget>
 
+#include "searchable.h"
+
 #include "../providers/processcontrol.h"
 #include "../providers/processprovider.h"
 
@@ -18,13 +20,16 @@ class Sampler;
 // Processes tab: searchable, sortable process list with configurable
 // columns and signal-based process termination. Processes that share a name
 // are grouped under one expandable row showing their totals.
-class ProcessesPage : public QWidget
+class ProcessesPage : public QWidget, public Searchable
 {
     Q_OBJECT
 
 public:
     explicit ProcessesPage(Sampler *sampler, QWidget *parent = nullptr);
     ~ProcessesPage() override;
+
+    void setSearchText(const QString &text) override;
+    QString searchPlaceholder() const override;
 
 protected:
     void changeEvent(QEvent *event) override;

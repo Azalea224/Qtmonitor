@@ -13,7 +13,7 @@ int main(int argc, char *argv[])
 
     QCoreApplication::setOrganizationName(QStringLiteral("qtmonitor"));
     QCoreApplication::setApplicationName(QStringLiteral("qtmonitor"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(QTMONITOR_VERSION));
 
     // Names the window to the desktop, by two different mechanisms.
     //

@@ -28,6 +28,10 @@ if(QTMONITOR_BUILD_TESTS)
 endif()
 
 qt_standard_project_setup()
+# qt_standard_project_setup() turns on AUTOMOC and AUTOUIC but not AUTORCC;
+# without it src/resources.qrc is listed but never compiled, and every
+# bundled icon fallback resolves to nothing.
+set(CMAKE_AUTORCC ON)
 
 qt_add_executable(qtmonitor
     src/main.cpp
@@ -35,6 +39,10 @@ qt_add_executable(qtmonitor
     src/config.h
     src/desktopfile.cpp
     src/desktopfile.h
+    src/glyphicons.cpp
+    src/glyphicons.h
+    src/headerbar.cpp
+    src/headerbar.h
     src/formatting.h
     src/mainwindow.cpp
     src/mainwindow.h
@@ -94,11 +102,10 @@ qt_add_executable(qtmonitor
     src/tabs/performancepage.h
     src/tabs/sensorspage.cpp
     src/tabs/sensorspage.h
-    src/tabs/placeholderpage.cpp
-    src/tabs/placeholderpage.h
     src/tabs/processespage.cpp
     src/tabs/processespage.h
     src/tabs/resourcecolors.h
+    src/tabs/searchable.h
     src/tabs/startuppage.cpp
     src/tabs/startuppage.h
     src/tabs/theming.h
@@ -111,6 +118,12 @@ target_link_libraries(qtmonitor PRIVATE
     Qt6::Widgets
     Qt6::DBus
     Qt6::Network
+)
+
+# One version number, in project() above, for the binary, the About dialog
+# and (via packaging/version.sh) the packages.
+target_compile_definitions(qtmonitor PRIVATE
+    QTMONITOR_VERSION="${PROJECT_VERSION}"
 )
 
 # Translations. The .qm files are compiled from the catalogs below and

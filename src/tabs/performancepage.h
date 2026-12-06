@@ -66,6 +66,10 @@ class PerformancePage : public QWidget
 public:
     explicit PerformancePage(Sampler *sampler, QWidget *parent = nullptr);
 
+    // The device list on the left; the header's sidebar toggle and F9.
+    void setSidebarVisible(bool visible);
+    bool isSidebarVisible() const;
+
 private:
     enum class ResourceKind { Cpu, Memory, Gpu, Disk, Network, Sensors };
 

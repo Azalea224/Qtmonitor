@@ -53,10 +53,10 @@ ProcessesPage::ProcessesPage(Sampler *sampler, QWidget *parent)
     layout->setSpacing(8);
 
     auto *toolbar = new QHBoxLayout;
-    m_search->setPlaceholderText(
-        tr("Search by name, PID, user or command line"));
-    m_search->setClearButtonEnabled(true);
-    toolbar->addWidget(m_search, 1);
+    // The header bar owns the visible search field (see Searchable); this
+    // one only carries its text into the existing filter wiring.
+    m_search->hide();
+    toolbar->addStretch(1);
     toolbar->addWidget(m_kernelThreads);
     toolbar->addWidget(m_endButton);
     layout->addLayout(toolbar);
@@ -389,4 +389,14 @@ void ProcessesPage::requestKillAfterTerm(int pid, const QString &name)
                                  processcontrol::describe(result));
         }
     });
+}
+
+void ProcessesPage::setSearchText(const QString &text)
+{
+    m_search->setText(text);
+}
+
+QString ProcessesPage::searchPlaceholder() const
+{
+    return tr("Search by name, PID, user or command line");
 }

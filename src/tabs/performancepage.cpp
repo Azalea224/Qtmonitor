@@ -209,6 +209,16 @@ void PerformancePage::addSensorResources(Sampler *sampler)
     m_sensorsRow->setAutoScale(true);
 }
 
+void PerformancePage::setSidebarVisible(bool visible)
+{
+    m_nav->setVisible(visible);
+}
+
+bool PerformancePage::isSidebarVisible() const
+{
+    return !m_nav->isHidden();
+}
+
 ResourceNavRow *PerformancePage::addResource(const QString &title, ResourceKind kind,
                                              QWidget *page)
 {

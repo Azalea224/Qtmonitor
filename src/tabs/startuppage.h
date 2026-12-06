@@ -4,6 +4,8 @@
 #include <QSortFilterProxyModel>
 #include <QWidget>
 
+#include "searchable.h"
+
 #include "../providers/startupprovider.h"
 
 class QLabel;
@@ -50,12 +52,15 @@ private:
 // This is the only tab that writes state outside the app's own config, so
 // every failure is surfaced rather than swallowed, and the list is re-scanned
 // after each change so the display can never drift from what is on disk.
-class StartupPage : public QWidget
+class StartupPage : public QWidget, public Searchable
 {
     Q_OBJECT
 
 public:
     explicit StartupPage(QWidget *parent = nullptr);
+
+    void setSearchText(const QString &text) override;
+    QString searchPlaceholder() const override;
 
 protected:
     void changeEvent(QEvent *event) override;

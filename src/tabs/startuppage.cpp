@@ -164,9 +164,9 @@ StartupPage::StartupPage(QWidget *parent)
     layout->setSpacing(8);
 
     auto *toolbar = new QHBoxLayout;
-    m_search->setPlaceholderText(tr("Search startup items"));
-    m_search->setClearButtonEnabled(true);
-    toolbar->addWidget(m_search, 1);
+    // The header bar owns the visible search field (see Searchable).
+    m_search->hide();
+    toolbar->addStretch(1);
     toolbar->addWidget(m_toggleButton);
     layout->addLayout(toolbar);
 
@@ -322,4 +322,14 @@ void StartupPage::toggleSelected()
     // Re-scan either way: on success it shows the new state, and on failure
     // it proves the entry really is unchanged.
     refresh();
+}
+
+void StartupPage::setSearchText(const QString &text)
+{
+    m_search->setText(text);
+}
+
+QString StartupPage::searchPlaceholder() const
+{
+    return tr("Search startup items");
 }
