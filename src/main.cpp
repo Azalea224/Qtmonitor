@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
@@ -9,8 +11,45 @@
 #include "mainwindow.h"
 #include "settings.h"
 
+namespace {
+
+// Inside the AppImage, the platform theme the desktop asks for usually cannot
+// load. The AppImage carries its own Qt, and the only theme plugin it ships
+// is xdgdesktopportal: a host plugin (qtengine, KDE's, lxqt's) links the
+// system's Qt, so loading it would put two Qt copies in one process. Qt then
+// falls back to the bare generic theme, which ignores the desktop's dark/light
+// preference. Asking for the portal theme instead keeps that preference, the
+// accent colour and the portal's file dialogs.
+//
+// Outside the AppImage nothing changes: the Arch package uses the
+// system Qt and loads whatever theme is set. Must run before QApplication.
+void preferBundledPlatformTheme()
+{
+    if (qEnvironmentVariableIsEmpty("APPIMAGE")) {
+        return;
+    }
+    // The keys the bundled plugin answers to.
+    static const QStringList bundled = {QStringLiteral("xdgdesktopportal"),
+                                        QStringLiteral("flatpak"), QStringLiteral("snap")};
+    const QString requested = qEnvironmentVariable("QT_QPA_PLATFORMTHEME");
+    if (bundled.contains(requested)) {
+        return;
+    }
+    // usr/bin/qtmonitor → usr/plugins, as usr/bin/qt.conf says.
+    const QString exe = QFileInfo(QStringLiteral("/proc/self/exe")).symLinkTarget();
+    const QString plugin = QFileInfo(exe).dir().filePath(
+        QStringLiteral("../plugins/platformthemes/libqxdgdesktopportal.so"));
+    if (!QFileInfo::exists(plugin)) {
+        return;
+    }
+    qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+}
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
+    preferBundledPlatformTheme();
     QApplication app(argc, argv);
 
     QCoreApplication::setOrganizationName(QStringLiteral("qtmonitor"));
