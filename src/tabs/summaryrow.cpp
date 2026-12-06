@@ -2,7 +2,10 @@
 
 #include <QFocusEvent>
 #include <QKeyEvent>
+#include <QLayout>
 #include <QPainter>
+
+#include <algorithm>
 
 #include "minigraph.h"
 #include "theming.h"
@@ -151,9 +154,16 @@ void SummaryRow::keyPressEvent(QKeyEvent *event)
     // Up and Down walk the list and select as they go, like a list view;
     // the parent column holds the rows in order.
     if ((event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) && parentWidget()) {
-        // Siblings in creation order, which is the order they are shown in.
-        const QList<SummaryRow *> rows =
+        // Siblings in the order shown. Not creation order: battery rows are
+        // inserted above Sensors after it was made.
+        QList<SummaryRow *> rows =
             parentWidget()->findChildren<SummaryRow *>(Qt::FindDirectChildrenOnly);
+        if (QLayout *layout = parentWidget()->layout()) {
+            std::stable_sort(rows.begin(), rows.end(),
+                             [layout](SummaryRow *a, SummaryRow *b) {
+                                 return layout->indexOf(a) < layout->indexOf(b);
+                             });
+        }
         const int step = event->key() == Qt::Key_Down ? 1 : -1;
         for (int i = int(rows.indexOf(this)) + step; i >= 0 && i < rows.size(); i += step) {
             SummaryRow *row = rows.at(i);

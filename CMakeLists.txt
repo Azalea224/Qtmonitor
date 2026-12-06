@@ -64,6 +64,8 @@ qt_add_executable(qtmonitor
     src/providers/servicedata.h
     src/providers/serviceprovider.cpp
     src/providers/serviceprovider.h
+    src/providers/batteryprovider.cpp
+    src/providers/batteryprovider.h
     src/providers/cpuprovider.cpp
     src/providers/cpuprovider.h
     src/providers/diskprovider.cpp
@@ -94,6 +96,12 @@ qt_add_executable(qtmonitor
     src/providers/sessionprovider.h
     src/providers/startupprovider.cpp
     src/providers/startupprovider.h
+    src/providers/upowerbatteries.cpp
+    src/providers/upowerbatteries.h
+    src/tabs/batterypage.cpp
+    src/tabs/batterypage.h
+    src/tabs/coregrid.cpp
+    src/tabs/coregrid.h
     src/tabs/cpupage.cpp
     src/tabs/cpupage.h
     src/tabs/diskpage.cpp

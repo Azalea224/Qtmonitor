@@ -2,6 +2,23 @@
 
 Each release's section is its GitHub release notes (`.github/workflows/release.yml`).
 
+## Unreleased
+
+### Added
+- **Batteries** in the Performance view: laptop batteries and peripherals
+  (headsets, game controllers) from `/sys/class/power_supply`, plus any
+  battery only UPower knows about. Charge graph, state, and power, time
+  remaining, health and cycle count where the battery reports them. Rows come
+  and go as devices connect and disconnect.
+- **Swap graph** on the Memory page, with zram details (size, algorithm,
+  stored, in RAM, compression ratio) when zram backs swap.
+
+### Changed
+- zram used as swap no longer shows up as a disk; it is on the Memory page.
+- The per-processor CPU grid picks its column count from the space it has,
+  keeping cells close to square and avoiding a half-empty last row, instead
+  of a fixed count from the thread count.
+
 ## 0.3.0 — 2026-12-06
 
 A new look after Mission Center, two new views, and no KDE Frameworks.

@@ -5,6 +5,78 @@
 
 #include <utility>
 
+namespace {
+
+QString readLine(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    return QString::fromUtf8(file.readLine()).trimmed();
+}
+
+ZramDevice readZram(const QString &root, const QString &name)
+{
+    const QString base = root + QStringLiteral("/sys/block/") + name;
+    ZramDevice device;
+    device.name = name;
+    device.diskSizeBytes = readLine(base + QStringLiteral("/disksize")).toULongLong();
+    // "lzo-rle lzo lz4 lz4hc [zstd] deflate": the bracketed one is in use.
+    const QStringList algorithms =
+        readLine(base + QStringLiteral("/comp_algorithm")).split(QLatin1Char(' '),
+                                                                  Qt::SkipEmptyParts);
+    for (const QString &algorithm : algorithms) {
+        if (algorithm.startsWith(QLatin1Char('[')) && algorithm.endsWith(QLatin1Char(']'))) {
+            device.algorithm = algorithm.mid(1, algorithm.size() - 2);
+        }
+    }
+    // mm_stat: orig_data_size compr_data_size mem_used_total mem_limit
+    // mem_used_max same_pages pages_compacted huge_pages huge_pages_since,
+    // the first three in bytes.
+    const QStringList fields = readLine(base + QStringLiteral("/mm_stat"))
+                                   .split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (fields.size() >= 3) {
+        bool ok[3] = {};
+        const qint64 original = fields.at(0).toLongLong(&ok[0]);
+        const qint64 compressed = fields.at(1).toLongLong(&ok[1]);
+        const qint64 used = fields.at(2).toLongLong(&ok[2]);
+        if (ok[0] && ok[1] && ok[2]) {
+            device.originalBytes = original;
+            device.compressedBytes = compressed;
+            device.memoryUsedBytes = used;
+        }
+    }
+    return device;
+}
+
+} // namespace
+
+QStringList activeSwapDevices(const QString &root)
+{
+    QStringList devices;
+    QFile file(root + QStringLiteral("/proc/swaps"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return devices;
+    }
+    QTextStream in(&file);
+    // The first line is the column header. As with meminfo, never atEnd().
+    QString line = in.readLine();
+    while (!(line = in.readLine()).isNull()) {
+        // Columns are padded with spaces and tabs alike.
+        const QStringList fields = line.simplified().split(QLatin1Char(' '));
+        if (fields.size() < 2) {
+            continue;
+        }
+        const QString &filename = fields.at(0);
+        const QString &type = fields.at(1);
+        if (type == QLatin1String("partition") && filename.startsWith(QLatin1String("/dev/"))) {
+            devices.append(filename.mid(5));
+        }
+    }
+    return devices;
+}
+
 ProcfsMemoryProvider::ProcfsMemoryProvider(QString root)
     : m_root(std::move(root))
 {
@@ -91,5 +163,11 @@ MemorySnapshot ProcfsMemoryProvider::sample()
     snapshot.compositionFreeBytes = freeKb * 1024;
     snapshot.compositionDirtyBytes = compositionDirtyKb * 1024;
     snapshot.compositionCacheBytes = (reclaimableKb - compositionDirtyKb) * 1024;
+
+    for (const QString &device : activeSwapDevices(m_root)) {
+        if (device.startsWith(QLatin1String("zram"))) {
+            snapshot.zram.append(readZram(m_root, device));
+        }
+    }
     return snapshot;
 }

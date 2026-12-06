@@ -20,6 +20,7 @@
 #include <QTest>
 
 #include "providers/appidentity.h"
+#include "providers/batteryprovider.h"
 #include "providers/cpuprovider.h"
 #include "providers/diskprovider.h"
 #include "providers/drmgpuprovider.h"
@@ -31,6 +32,7 @@
 #include "providers/nvtopgpuprovider.h"
 #include "providers/processdetails.h"
 #include "providers/servicedata.h"
+#include "tabs/coregrid.h"
 
 namespace {
 
@@ -256,6 +258,20 @@ private slots:
     void detailsMarkUnreadableFields();
     void servicesReadCgroupUsage();
     void servicesCpuShareFromCgroupDeltas();
+
+    void diskLeavesOutZramUsedAsSwap();
+    void memoryReadsZramSwapDevices();
+
+    void batteryPeripheralNamedFromHidDevice();
+    void batterySystemFromEnergyAttributes();
+    void batterySystemFromChargeAttributes();
+    void batteryCapacityLevelOnly();
+    void batterySkipsMainsAndAbsentPacks();
+    void batteryRemovedBetweenSamplesDisappears();
+
+    void coreGridFitsTallWindow();
+    void coreGridAvoidsOrphanRow();
+    void coreGridKeepsLayoutOnSmallResize();
 };
 
 // --------------------------------------------------------------------- CPU
@@ -1629,6 +1645,260 @@ void TestProviders::servicesCpuShareFromCgroupDeltas()
     QVERIFY(writeCgroup(root.path(), group, "usage_usec 200\n", "4096\n"));
     tracker.update(list, 1000);
     QCOMPARE(list[0].cpuPercent, -1.0);
+}
+
+// ---------------------------------------------------------------- zram
+
+namespace {
+
+const QByteArray kSwapsWithZram =
+    "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+    "/dev/zram0                              partition\t32446460\t1024\t\t100\n"
+    "/swapfile                               file\t\t4194300\t\t0\t\t-2\n";
+
+} // namespace
+
+void TestProviders::diskLeavesOutZramUsedAsSwap()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(makeBlockDevice(root.path(), QStringLiteral("nvme0n1"), 2000409264, false, false));
+    QVERIFY(makeBlockDevice(root.path(), QStringLiteral("zram0"), 64893248, false, false));
+    // A zram device holding a filesystem rather than swap stays a disk.
+    QVERIFY(makeBlockDevice(root.path(), QStringLiteral("zram1"), 1048576, false, false));
+    QVERIFY(writeFile(root.path() + QStringLiteral("/proc/swaps"), kSwapsWithZram));
+    QVERIFY(place(root.path(), QStringLiteral("proc-diskstats-t0"),
+                  QStringLiteral("proc/diskstats")));
+
+    ProcfsDiskProvider provider(root.path());
+    QStringList ids;
+    for (const DiskDeviceInfo &device : provider.devices()) {
+        ids.append(device.id);
+    }
+    QCOMPARE(ids, QStringList({QStringLiteral("nvme0n1"), QStringLiteral("zram1")}));
+}
+
+void TestProviders::memoryReadsZramSwapDevices()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(place(root.path(), QStringLiteral("proc-meminfo"), QStringLiteral("proc/meminfo")));
+    QVERIFY(writeFile(root.path() + QStringLiteral("/proc/swaps"), kSwapsWithZram));
+    const QString zram = root.path() + QStringLiteral("/sys/block/zram0");
+    QVERIFY(writeFile(zram + QStringLiteral("/disksize"), "33225179136\n"));
+    QVERIFY(writeFile(zram + QStringLiteral("/comp_algorithm"),
+                      "lzo-rle lzo lz4 lz4hc [zstd] deflate 842\n"));
+    QVERIFY(writeFile(zram + QStringLiteral("/mm_stat"),
+                      "  4194304   1048576   1310720        0   1310720        0        0        0        0\n"));
+
+    ProcfsMemoryProvider provider(root.path());
+    const MemorySnapshot snapshot = provider.sample();
+    // The swap file is not a zram device and is not listed.
+    QCOMPARE(snapshot.zram.size(), 1);
+    const ZramDevice &device = snapshot.zram.first();
+    QCOMPARE(device.name, QStringLiteral("zram0"));
+    QCOMPARE(device.diskSizeBytes, quint64(33225179136));
+    QCOMPARE(device.algorithm, QStringLiteral("zstd"));
+    QCOMPARE(device.originalBytes, qint64(4194304));
+    QCOMPARE(device.compressedBytes, qint64(1048576));
+    QCOMPARE(device.memoryUsedBytes, qint64(1310720));
+
+    // Unreadable stats are unknown, not zero.
+    QVERIFY(QFile::remove(zram + QStringLiteral("/mm_stat")));
+    const MemorySnapshot later = provider.sample();
+    QCOMPARE(later.zram.first().originalBytes, qint64(-1));
+    QCOMPARE(later.zram.first().memoryUsedBytes, qint64(-1));
+}
+
+// ------------------------------------------------------------- batteries
+
+namespace {
+
+bool makeSupply(const QString &root, const QString &name,
+                const QList<QPair<QString, QByteArray>> &attributes)
+{
+    const QString base = root + QStringLiteral("/sys/class/power_supply/") + name;
+    for (const auto &attribute : attributes) {
+        if (!writeFile(base + QLatin1Char('/') + attribute.first, attribute.second + "\n")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+void TestProviders::batteryPeripheralNamedFromHidDevice()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    // The DualSense as this machine shows it: no model_name, no serial, the
+    // name and address only in the HID device's uevent.
+    QVERIFY(makeSupply(root.path(), QStringLiteral("ps-controller-battery-58:10:31:0b:0d:7f"),
+                       {{QStringLiteral("type"), "Battery"},
+                        {QStringLiteral("scope"), "Device"},
+                        {QStringLiteral("status"), "Charging"},
+                        {QStringLiteral("present"), "1"},
+                        {QStringLiteral("capacity"), "25"},
+                        {QStringLiteral("device/uevent"),
+                         "DRIVER=playstation\nHID_NAME=Sony Interactive Entertainment "
+                         "DualSense Wireless Controller\nHID_UNIQ=58:10:31:0b:0d:7f"}}));
+
+    const QVector<BatterySnapshot> batteries = SysfsBatteryProvider(root.path()).sample();
+    QCOMPARE(batteries.size(), 1);
+    const BatterySnapshot &battery = batteries.first();
+    QCOMPARE(battery.name,
+             QStringLiteral("Sony Interactive Entertainment DualSense Wireless Controller"));
+    QCOMPARE(battery.serial, QStringLiteral("58:10:31:0b:0d:7f"));
+    QVERIFY(!battery.system);
+    QCOMPARE(battery.state, BatterySnapshot::State::Charging);
+    QCOMPARE(battery.percent, 25.0);
+    // Nothing else is reported, and nothing is invented.
+    QCOMPARE(battery.powerW, -1.0);
+    QCOMPARE(battery.energyNowWh, -1.0);
+    QCOMPARE(battery.secondsRemaining, -1.0);
+    QCOMPARE(battery.cycleCount, -1);
+}
+
+void TestProviders::batterySystemFromEnergyAttributes()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(makeSupply(root.path(), QStringLiteral("BAT0"),
+                       {{QStringLiteral("type"), "Battery"},
+                        {QStringLiteral("status"), "Discharging"},
+                        {QStringLiteral("present"), "1"},
+                        {QStringLiteral("capacity"), "50"},
+                        {QStringLiteral("model_name"), "5B10W51867"},
+                        {QStringLiteral("manufacturer"), "SMP"},
+                        {QStringLiteral("technology"), "Li-poly"},
+                        {QStringLiteral("energy_now"), "28500000"},
+                        {QStringLiteral("energy_full"), "57000000"},
+                        {QStringLiteral("energy_full_design"), "60000000"},
+                        {QStringLiteral("power_now"), "9500000"},
+                        {QStringLiteral("voltage_now"), "15400000"},
+                        {QStringLiteral("cycle_count"), "212"}}));
+
+    const BatterySnapshot battery = SysfsBatteryProvider(root.path()).sample().value(0);
+    QCOMPARE(battery.id, QStringLiteral("BAT0"));
+    QCOMPARE(battery.name, QStringLiteral("5B10W51867"));
+    QVERIFY(battery.system); // no scope attribute: a laptop pack
+    QVERIFY(qAbs(battery.energyNowWh - 28.5) < kEpsilon);
+    QVERIFY(qAbs(battery.energyFullWh - 57.0) < kEpsilon);
+    QVERIFY(qAbs(battery.energyFullDesignWh - 60.0) < kEpsilon);
+    QVERIFY(qAbs(battery.powerW - 9.5) < kEpsilon);
+    QVERIFY(qAbs(battery.voltageV - 15.4) < kEpsilon);
+    QCOMPARE(battery.cycleCount, 212);
+    // 28.5 Wh at 9.5 W: three hours to empty.
+    QVERIFY(qAbs(battery.secondsRemaining - 3 * 3600.0) < 1e-3);
+}
+
+void TestProviders::batterySystemFromChargeAttributes()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    // Charge in µAh and a signed current in µA, as many drivers report it.
+    QVERIFY(makeSupply(root.path(), QStringLiteral("BAT1"),
+                       {{QStringLiteral("type"), "Battery"},
+                        {QStringLiteral("scope"), "System"},
+                        {QStringLiteral("status"), "Charging"},
+                        {QStringLiteral("charge_now"), "2000000"},
+                        {QStringLiteral("charge_full"), "4000000"},
+                        {QStringLiteral("charge_full_design"), "5000000"},
+                        {QStringLiteral("current_now"), "-1000000"},
+                        {QStringLiteral("voltage_now"), "12000000"},
+                        {QStringLiteral("voltage_min_design"), "10000000"},
+                        {QStringLiteral("cycle_count"), "0"}}));
+
+    const BatterySnapshot battery = SysfsBatteryProvider(root.path()).sample().value(0);
+    QVERIFY(battery.system);
+    // Charge × design voltage: 2 Ah × 10 V.
+    QVERIFY(qAbs(battery.energyNowWh - 20.0) < kEpsilon);
+    QVERIFY(qAbs(battery.energyFullWh - 40.0) < kEpsilon);
+    QVERIFY(qAbs(battery.energyFullDesignWh - 50.0) < kEpsilon);
+    // |current| × present voltage: 1 A × 12 V.
+    QVERIFY(qAbs(battery.powerW - 12.0) < kEpsilon);
+    // A zero cycle count means "no counter".
+    QCOMPARE(battery.cycleCount, -1);
+    // 20 Wh to go at 12 W.
+    QVERIFY(qAbs(battery.secondsRemaining - 20.0 / 12.0 * 3600.0) < 1e-3);
+    // No capacity attribute: no percentage.
+    QCOMPARE(battery.percent, -1.0);
+}
+
+void TestProviders::batteryCapacityLevelOnly()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(makeSupply(root.path(), QStringLiteral("hid-mouse-battery"),
+                       {{QStringLiteral("type"), "Battery"},
+                        {QStringLiteral("scope"), "Device"},
+                        {QStringLiteral("status"), "Discharging"},
+                        {QStringLiteral("capacity_level"), "Normal"},
+                        {QStringLiteral("model_name"), "Mouse"}}));
+
+    const BatterySnapshot battery = SysfsBatteryProvider(root.path()).sample().value(0);
+    QCOMPARE(battery.percent, -1.0);
+    QCOMPARE(battery.capacityLevel, QStringLiteral("Normal"));
+}
+
+void TestProviders::batterySkipsMainsAndAbsentPacks()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(makeSupply(root.path(), QStringLiteral("AC"),
+                       {{QStringLiteral("type"), "Mains"}, {QStringLiteral("online"), "1"}}));
+    QVERIFY(makeSupply(root.path(), QStringLiteral("BAT1"),
+                       {{QStringLiteral("type"), "Battery"}, {QStringLiteral("present"), "0"}}));
+    QVERIFY(makeSupply(root.path(), QStringLiteral("BAT0"),
+                       {{QStringLiteral("type"), "Battery"}, {QStringLiteral("capacity"), "80"}}));
+
+    const QVector<BatterySnapshot> batteries = SysfsBatteryProvider(root.path()).sample();
+    QCOMPARE(batteries.size(), 1);
+    QCOMPARE(batteries.first().id, QStringLiteral("BAT0"));
+}
+
+void TestProviders::batteryRemovedBetweenSamplesDisappears()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(makeSupply(root.path(), QStringLiteral("hidpp_battery_0"),
+                       {{QStringLiteral("type"), "Battery"},
+                        {QStringLiteral("scope"), "Device"},
+                        {QStringLiteral("capacity"), "95"}}));
+    SysfsBatteryProvider provider(root.path());
+    QCOMPARE(provider.sample().size(), 1);
+
+    QVERIFY(QDir(root.path() + QStringLiteral("/sys/class/power_supply/hidpp_battery_0"))
+                .removeRecursively());
+    QVERIFY(provider.sample().isEmpty());
+}
+
+// ------------------------------------------------------------ core grid
+
+void TestProviders::coreGridFitsTallWindow()
+{
+    // 32 threads in the tall window that drew 60 × 300 px slivers at a
+    // fixed 8 columns: 4 × 8 keeps the cells near square.
+    QCOMPARE(coregrid::columnsFor(32, 540, 1235, 6), 4);
+    // The same 32 in a wide, short area go wide.
+    QCOMPARE(coregrid::columnsFor(32, 1400, 500, 6), 8);
+}
+
+void TestProviders::coreGridAvoidsOrphanRow()
+{
+    // 20 threads were 8 + 8 + 4; 5 × 4 fills every row.
+    QCOMPARE(coregrid::columnsFor(20, 1380, 960, 6), 5);
+    // Not shown yet (no area): a square-ish guess rather than one column.
+    QCOMPARE(coregrid::columnsFor(16, 0, 0, 6), 4);
+}
+
+void TestProviders::coreGridKeepsLayoutOnSmallResize()
+{
+    const int columns = coregrid::columnsFor(32, 540, 1235, 6);
+    // A few pixels either way (a scroll bar appearing) never flips it.
+    QCOMPARE(coregrid::columnsFor(32, 525, 1235, 6, columns), columns);
+    QCOMPARE(coregrid::columnsFor(32, 540, 1200, 6, columns), columns);
 }
 
 QTEST_MAIN(TestProviders)

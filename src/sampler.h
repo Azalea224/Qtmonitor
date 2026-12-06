@@ -2,6 +2,7 @@
 
 #include <QObject>
 
+#include "providers/batteryprovider.h"
 #include "providers/cpuprovider.h"
 #include "providers/diskprovider.h"
 #include "providers/gpuprovider.h"
@@ -13,6 +14,7 @@
 
 class QTimer;
 class ServiceProvider;
+class UpowerBatteries;
 
 // Drives all data providers on a single QTimer and emits fresh snapshots.
 // Lives on the GUI thread; providers are synchronous /proc reads which are
@@ -65,6 +67,8 @@ signals:
     void diskSampled(const QVector<DiskSnapshot> &snapshots);
     void networkSampled(const QVector<NetworkSnapshot> &snapshots);
     void sensorsSampled(const QVector<SensorChipSnapshot> &snapshots);
+    // Every battery present now; one that is gone is simply missing.
+    void batteriesSampled(const QVector<BatterySnapshot> &batteries);
     void processesSampled(const ProcessSnapshot &snapshot);
     void servicesSampled(const ServiceSnapshot &snapshot);
 
@@ -76,6 +80,8 @@ private:
     // hwmon readings plus the GPU-derived chips, from the GPU snapshots this
     // tick already took rather than a second nvtop reading.
     QVector<SensorChipSnapshot> sampleSensors();
+    // sysfs batteries, then those only UPower knows.
+    QVector<BatterySnapshot> sampleBatteries();
 
     QTimer *m_timer;
     ProcfsCpuProvider m_cpuProvider;
@@ -84,6 +90,8 @@ private:
     ProcfsDiskProvider m_diskProvider;
     ProcfsNetworkProvider m_networkProvider;
     HwmonSensorProvider m_sensorProvider;
+    SysfsBatteryProvider m_batteryProvider;
+    UpowerBatteries *m_upowerBatteries;
     GpuRegistry m_gpuRegistry;
     QVector<SensorChipInfo> m_gpuSensorChips;
     QVector<GpuSnapshot> m_lastGpuSnapshots;

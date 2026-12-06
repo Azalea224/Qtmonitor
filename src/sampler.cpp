@@ -6,11 +6,13 @@
 
 #include "providers/gpusensors.h"
 #include "providers/serviceprovider.h"
+#include "providers/upowerbatteries.h"
 
 Sampler::Sampler(QObject *parent)
     : QObject(parent)
     , m_timer(new QTimer(this))
     , m_gpuSensorChips(gpusensors::chips(m_gpuRegistry.devices(), m_sensorProvider.chips()))
+    , m_upowerBatteries(new UpowerBatteries(this))
     , m_serviceProvider(new ServiceProvider(QString(), int(sysconf(_SC_NPROCESSORS_ONLN)), this))
 {
     m_timer->setInterval(1000);
@@ -67,6 +69,7 @@ void Sampler::setResourceSamplingEnabled(bool enabled)
         emit diskSampled(m_diskProvider.sample());
         emit networkSampled(m_networkProvider.sample());
         emit sensorsSampled(sampleSensors());
+        emit batteriesSampled(sampleBatteries());
     }
 }
 
@@ -112,6 +115,16 @@ QVector<SensorChipSnapshot> Sampler::sampleSensors()
         + gpusensors::snapshots(m_lastGpuSnapshots, m_gpuSensorChips);
 }
 
+QVector<BatterySnapshot> Sampler::sampleBatteries()
+{
+    QVector<BatterySnapshot> batteries = m_batteryProvider.sample();
+    QStringList names;
+    for (const BatterySnapshot &battery : std::as_const(batteries)) {
+        names.append(battery.id);
+    }
+    return batteries + m_upowerBatteries->sample(names);
+}
+
 void Sampler::tick()
 {
     emit cpuSampled(m_cpuProvider.sample());
@@ -129,6 +142,7 @@ void Sampler::tick()
         // so this stays cheap at the 0.5 s speed without the page having to
         // know anything about it.
         emit sensorsSampled(sampleSensors());
+        emit batteriesSampled(sampleBatteries());
     }
 
     if (m_processSamplingEnabled) {

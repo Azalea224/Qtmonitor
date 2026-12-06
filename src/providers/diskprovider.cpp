@@ -1,5 +1,7 @@
 #include "diskprovider.h"
 
+#include "memoryprovider.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -92,8 +94,14 @@ void ProcfsDiskProvider::enumerateDevices()
     const QDir blockDir(m_root + QStringLiteral("/sys/block"));
     const QStringList names =
         blockDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    const QStringList swaps = activeSwapDevices(m_root);
 
     for (const QString &name : names) {
+        // zram in use as swap is compressed RAM: the Memory page shows it.
+        // A zram device carrying a filesystem (a /tmp, say) stays a disk.
+        if (name.startsWith(QLatin1String("zram")) && swaps.contains(name)) {
+            continue;
+        }
         const QString base = blockDir.absoluteFilePath(name);
 
         DiskDeviceInfo device;

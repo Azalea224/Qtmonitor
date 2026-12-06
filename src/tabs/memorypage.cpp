@@ -189,6 +189,11 @@ MemoryPage::MemoryPage(Sampler *sampler, QWidget *parent)
     m_composition = new MemoryCompositionBar;
     addGraphWidget(m_composition);
 
+    m_swapGraph = addGraph(tr("Swap usage"));
+    m_swapGraph->setYUnit(QStringLiteral("GiB"));
+    m_swapSeries = m_swapGraph->addSeries(tr("Used"));
+    m_swapGraph->setVisible(false);
+
     m_inUseStat = addStat(tr("In use"));
     m_availableStat = addStat(tr("Available"));
     m_committedStat = addStat(tr("Committed"));
@@ -248,8 +253,68 @@ void MemoryPage::onMemorySample(const MemorySnapshot &snapshot)
                                  : tr("%1 GiB").arg(gib(snapshot.committedBytes)));
     m_cachedStat->setText(tr("%1 GiB").arg(gib(snapshot.cachedBytes)));
     m_dirtyStat->setText(formatting::bytes(snapshot.dirtyBytes));
+    updateSwap(snapshot);
+
     m_swapStat->setText(snapshot.swapTotalBytes > 0
                             ? tr("%1 / %2 GiB")
                                   .arg(gib(snapshot.swapUsedBytes), gib(snapshot.swapTotalBytes))
                             : tr("None"));
+}
+
+void MemoryPage::updateSwap(const MemorySnapshot &snapshot)
+{
+    m_swapGraph->setVisible(snapshot.swapTotalBytes > 0);
+    if (snapshot.swapTotalBytes == 0) {
+        return;
+    }
+    // Swap can be added or removed at runtime (swapon), so the axis follows.
+    if (snapshot.swapTotalBytes != m_swapAxisBytes) {
+        m_swapGraph->setYMax(snapshot.swapTotalBytes / 1073741824.0);
+        m_swapAxisBytes = snapshot.swapTotalBytes;
+    }
+    m_swapGraph->pushValue(m_swapSeries, snapshot.swapUsedBytes / 1073741824.0);
+
+    if (!snapshot.zram.isEmpty() && m_zramSeries < 0) {
+        m_zramSeries = m_swapGraph->addSeries(tr("Compressed in RAM"));
+        m_swapGraph->setSeriesDashed(m_zramSeries, true);
+    }
+    if (m_zramSeries >= 0) {
+        qint64 inRam = 0;
+        for (const ZramDevice &device : snapshot.zram) {
+            inRam += qMax<qint64>(0, device.memoryUsedBytes);
+        }
+        m_swapGraph->pushValue(m_zramSeries, inRam / 1073741824.0);
+    }
+
+    for (const ZramDevice &device : snapshot.zram) {
+        auto it = m_zramLabels.find(device.name);
+        if (it == m_zramLabels.end()) {
+            addDetailHeading(tr("Compressed swap (%1)").arg(device.name));
+            ZramLabels labels;
+            labels.size = addDetail(tr("Size"), QStringLiteral("—"));
+            if (!device.algorithm.isEmpty()) {
+                addDetail(tr("Algorithm"), device.algorithm);
+            }
+            labels.stored = addDetail(tr("Stored"), QStringLiteral("—"));
+            labels.compressed = addDetail(tr("In RAM"), QStringLiteral("—"));
+            labels.ratio = addDetail(tr("Compression ratio"), QStringLiteral("—"));
+            it = m_zramLabels.insert(device.name, labels);
+        }
+        const ZramLabels &labels = it.value();
+        labels.size->setText(formatting::bytes(device.diskSizeBytes));
+        labels.stored->setText(device.originalBytes < 0
+                                   ? QStringLiteral("—")
+                                   : formatting::bytes(quint64(device.originalBytes)));
+        labels.compressed->setText(device.memoryUsedBytes < 0
+                                       ? QStringLiteral("—")
+                                       : formatting::bytes(quint64(device.memoryUsedBytes)));
+        // Stored over compressed, as zramctl's DATA / COMPR: what the
+        // compressor achieves. Allocator overhead is left to "In RAM", since
+        // on a near-empty device it dwarfs the data and reads as "0.2×".
+        labels.ratio->setText(device.originalBytes > 0 && device.compressedBytes > 0
+                                  ? tr("%1×").arg(double(device.originalBytes)
+                                                      / double(device.compressedBytes),
+                                                  0, 'f', 1)
+                                  : QStringLiteral("—"));
+    }
 }

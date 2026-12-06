@@ -28,9 +28,15 @@ public:
     // Remembered across runs.
     void setGraphMode(GraphMode mode);
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     QWidget *buildCoreView();
     void buildCoreGrid(int coreCount);
+    // Re-chooses the column count for the holder's current size and moves
+    // the graphs only when it changes.
+    void arrangeCoreGrid();
     void showGraphMenu(const QPoint &position);
     void onCpuSample(const CpuSnapshot &snapshot);
 
@@ -39,7 +45,9 @@ private:
     HistoryGraph *m_overallGraph;
     int m_overallSeries = -1;
     QWidget *m_coreView = nullptr;
+    QWidget *m_coreGridHolder = nullptr;
     QGridLayout *m_coreGrid = nullptr;
+    int m_coreColumns = 0;
     QVector<MiniGraph *> m_coreGraphs;
 
     QLabel *m_utilizationStat;

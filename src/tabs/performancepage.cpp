@@ -5,6 +5,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QScrollArea>
+#include <QSet>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -12,6 +13,7 @@
 #include "../providers/hardwareinfo.h"
 #include "../sampler.h"
 #include "../settings.h"
+#include "batterypage.h"
 #include "cpupage.h"
 #include "diskpage.h"
 #include "gpupage.h"
@@ -66,7 +68,11 @@ PerformancePage::PerformancePage(Sampler *sampler, QWidget *parent)
     m_sidebar->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_sidebar->setFixedWidth(kSidebarWidth);
 
-    connect(m_rows, &QButtonGroup::idClicked, m_stack, &QStackedWidget::setCurrentIndex);
+    connect(m_rows, &QButtonGroup::buttonClicked, this, [this](QAbstractButton *row) {
+        if (QWidget *page = m_pages.value(row)) {
+            m_stack->setCurrentWidget(page);
+        }
+    });
     m_cpuRow->setChecked(true);
 
     auto *layout = new QHBoxLayout(this);
@@ -84,6 +90,7 @@ PerformancePage::PerformancePage(Sampler *sampler, QWidget *parent)
     connect(sampler, &Sampler::diskSampled, this, &PerformancePage::onDiskSample);
     connect(sampler, &Sampler::networkSampled, this, &PerformancePage::onNetworkSample);
     connect(sampler, &Sampler::sensorsSampled, this, &PerformancePage::onSensorsSample);
+    connect(sampler, &Sampler::batteriesSampled, this, &PerformancePage::onBatteriesSample);
 }
 
 void PerformancePage::addGpuResources(Sampler *sampler)
@@ -174,13 +181,100 @@ bool PerformancePage::isSidebarVisible() const
 }
 
 SummaryRow *PerformancePage::addResource(const QString &heading, const QColor &color,
-                                         QWidget *page)
+                                         QWidget *page, int layoutIndex)
 {
     auto *row = new SummaryRow(heading, kHistorySeconds, m_column);
     row->setGraphColor(color);
-    m_rows->addButton(row, m_stack->addWidget(page));
-    m_rowsLayout->addWidget(row);
+    m_stack->addWidget(page);
+    m_rows->addButton(row);
+    m_pages.insert(row, page);
+    if (layoutIndex >= 0) {
+        m_rowsLayout->insertWidget(layoutIndex, row);
+        // Tab follows the list, not creation order.
+        QWidget *before = m_rowsLayout->itemAt(layoutIndex - 1)
+            ? m_rowsLayout->itemAt(layoutIndex - 1)->widget() : nullptr;
+        QWidget *after = m_rowsLayout->itemAt(layoutIndex + 1)
+            ? m_rowsLayout->itemAt(layoutIndex + 1)->widget() : nullptr;
+        if (qobject_cast<SummaryRow *>(before)) {
+            setTabOrder(before, row);
+        }
+        if (qobject_cast<SummaryRow *>(after)) {
+            setTabOrder(row, after);
+        }
+    } else {
+        m_rowsLayout->addWidget(row);
+    }
     return row;
+}
+
+void PerformancePage::removeResource(SummaryRow *row)
+{
+    QWidget *page = m_pages.take(row);
+    if (row->isChecked()) {
+        m_cpuRow->setChecked(true);
+        m_stack->setCurrentWidget(m_pages.value(m_cpuRow));
+    }
+    m_rows->removeButton(row);
+    m_rowsLayout->removeWidget(row);
+    row->deleteLater();
+    if (page) {
+        m_stack->removeWidget(page);
+        page->deleteLater();
+    }
+}
+
+void PerformancePage::onBatteriesSample(const QVector<BatterySnapshot> &batteries)
+{
+    QSet<QString> present;
+    for (const BatterySnapshot &battery : batteries) {
+        present.insert(battery.id);
+    }
+    for (auto it = m_batteries.begin(); it != m_batteries.end();) {
+        if (present.contains(it.key())) {
+            ++it;
+        } else {
+            removeResource(it->row);
+            it = m_batteries.erase(it);
+        }
+    }
+
+    for (const BatterySnapshot &battery : batteries) {
+        auto it = m_batteries.find(battery.id);
+        if (it == m_batteries.end()) {
+            QSet<int> taken;
+            for (const BatteryEntry &entry : std::as_const(m_batteries)) {
+                taken.insert(entry.number);
+            }
+            int number = 0;
+            while (taken.contains(number)) {
+                ++number;
+            }
+            const QString heading = tr("Battery %1").arg(number);
+            auto *page = new BatteryPage(heading, battery, this);
+            // After the network interfaces, before Sensors (or the stretch
+            // that closes the list).
+            const int index = m_sensorsRow ? m_rowsLayout->indexOf(m_sensorsRow)
+                                           : m_rowsLayout->count() - 1;
+            SummaryRow *row = addResource(heading, resourcecolors::battery(), page, index);
+            it = m_batteries.insert(battery.id, BatteryEntry{row, page, number});
+        } else {
+            it->page->updateBattery(battery);
+        }
+
+        // Fixed 0–100 scale: a steady charge is a level, not a full box.
+        if (battery.percent >= 0.0) {
+            it->row->pushValue(battery.percent);
+        }
+        QString figure = battery.percent >= 0.0
+            ? tr("%1%").arg(QString::number(battery.percent, 'f', 0))
+            : (battery.capacityLevel.isEmpty() ? QStringLiteral("—")
+                                               : BatteryPage::levelText(battery.capacityLevel));
+        const QString state = BatteryPage::stateText(battery.state);
+        if (battery.state == BatterySnapshot::State::Charging) {
+            figure = tr("%1 · %2").arg(figure, state);
+        }
+        it->row->setLines(battery.name, figure);
+    }
 }
 
 void PerformancePage::onCpuSample(const CpuSnapshot &snapshot)

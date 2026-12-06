@@ -1,6 +1,7 @@
 #include "cpupage.h"
 
 #include <QActionGroup>
+#include <QEvent>
 #include <QGridLayout>
 #include <QLabel>
 #include <QLocale>
@@ -11,6 +12,7 @@
 #include "../config.h"
 #include "../providers/hardwareinfo.h"
 #include "../sampler.h"
+#include "coregrid.h"
 #include "historygraph.h"
 #include "minigraph.h"
 #include "resourcecolors.h"
@@ -20,6 +22,7 @@ namespace {
 
 const QString kGraphModeKey = QStringLiteral("Performance/cpuGraph");
 constexpr int kHistorySeconds = 60;
+constexpr int kCoreSpacing = 6;
 
 // "1:04:21:33" for a day and a bit, "4:21:33" under a day, as Mission
 // Center and Task Manager show it.
@@ -109,11 +112,14 @@ QWidget *CpuPage::buildCoreView()
     markSecondary(caption);
     layout->addWidget(caption);
 
-    auto *grid = new QWidget(m_coreView);
-    m_coreGrid = new QGridLayout(grid);
+    m_coreGridHolder = new QWidget(m_coreView);
+    m_coreGrid = new QGridLayout(m_coreGridHolder);
     m_coreGrid->setContentsMargins(0, 0, 0, 0);
-    m_coreGrid->setSpacing(6);
-    layout->addWidget(grid, 1);
+    m_coreGrid->setSpacing(kCoreSpacing);
+    // The column count follows the holder's size, so it is re-chosen on
+    // every resize of it.
+    m_coreGridHolder->installEventFilter(this);
+    layout->addWidget(m_coreGridHolder, 1);
     return m_coreView;
 }
 
@@ -122,29 +128,49 @@ void CpuPage::buildCoreGrid(int coreCount)
     if (coreCount <= 0 || !m_coreGraphs.isEmpty()) {
         return;
     }
-    // Wider than tall, like the graph area: 32 threads are 8 × 4, 16 are
-    // 4 × 4, 128 are 16 × 8.
-    int columns = 4;
-    if (coreCount <= 4) {
-        columns = coreCount;
-    } else if (coreCount > 64) {
-        columns = 16;
-    } else if (coreCount > 16) {
-        columns = 8;
-    }
     for (int i = 0; i < coreCount; ++i) {
-        auto *graph = new MiniGraph(kHistorySeconds, m_coreView);
+        auto *graph = new MiniGraph(kHistorySeconds, m_coreGridHolder);
         graph->setColor(color());
         graph->setGridVisible(true);
         graph->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        // Small minimums: 8 columns must fit beside the details column in
-        // the default window, so the cells shrink rather than the page
-        // scrolling sideways.
-        graph->setMinimumSize(20, 36);
+        // Small and the same in every layout: the minimum must not depend on
+        // the column count, or a scroll bar appearing could flip the layout
+        // back and forth. 128 threads in 16 columns still fit the default
+        // window without scrolling sideways.
+        graph->setMinimumSize(16, 16);
         graph->setToolTip(tr("CPU %1").arg(i));
-        m_coreGrid->addWidget(graph, i / columns, i % columns);
         m_coreGraphs.append(graph);
     }
+    arrangeCoreGrid();
+}
+
+void CpuPage::arrangeCoreGrid()
+{
+    if (m_coreGraphs.isEmpty()) {
+        return;
+    }
+    const int columns = coregrid::columnsFor(m_coreGraphs.size(), m_coreGridHolder->width(),
+                                             m_coreGridHolder->height(), kCoreSpacing,
+                                             m_coreColumns);
+    if (columns == m_coreColumns) {
+        return;
+    }
+    m_coreColumns = columns;
+    // The same graphs, moved: recreating them would throw their history away.
+    for (MiniGraph *graph : std::as_const(m_coreGraphs)) {
+        m_coreGrid->removeWidget(graph);
+    }
+    for (int i = 0; i < m_coreGraphs.size(); ++i) {
+        m_coreGrid->addWidget(m_coreGraphs.at(i), i / columns, i % columns);
+    }
+}
+
+bool CpuPage::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_coreGridHolder && event->type() == QEvent::Resize) {
+        arrangeCoreGrid();
+    }
+    return ResourcePage::eventFilter(watched, event);
 }
 
 void CpuPage::setGraphMode(GraphMode mode)

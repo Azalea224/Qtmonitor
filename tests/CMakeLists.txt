@@ -16,6 +16,7 @@ qt_add_executable(tst_providers
     ../src/providers/appidentity.cpp
     ../src/providers/processdetails.cpp
     ../src/providers/servicedata.cpp
+    ../src/providers/batteryprovider.cpp
     ../src/providers/cpuprovider.cpp
     ../src/providers/diskprovider.cpp
     ../src/providers/drmgpuprovider.cpp
@@ -26,6 +27,7 @@ qt_add_executable(tst_providers
     ../src/providers/networkprovider.cpp
     ../src/providers/nvtopgpuprovider.cpp
     ../src/providers/optionaltools.cpp
+    ../src/tabs/coregrid.cpp
 )
 
 target_include_directories(tst_providers PRIVATE ${CMAKE_SOURCE_DIR}/src)
