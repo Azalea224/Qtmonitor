@@ -10,6 +10,13 @@ struct CpuSnapshot {
     quint64 contextSwitches = 0;
     quint64 interrupts = 0;
     double currentFreqGhz = 0.0; // mean of /proc/cpuinfo "cpu MHz"
+
+    // System-wide counts shown beside the CPU graph. -1 means the file could
+    // not be read, which the page shows as an em dash rather than a zero.
+    int processCount = -1;        // numeric directories in /proc
+    int threadCount = -1;         // scheduling entities, /proc/loadavg field 4
+    qint64 openFiles = -1;        // allocated file handles, /proc/sys/fs/file-nr
+    double uptimeSeconds = -1.0;  // /proc/uptime field 1
 };
 
 // Abstract CPU metrics source. Implementations must be cheap to call at a
@@ -46,6 +53,7 @@ private:
     bool parseStat(QVector<CoreTimes> &coresOut,
                    quint64 &ctxtOut, quint64 &intrOut) const;
     double meanFreqGhzFromCpuinfo() const;
+    void readSystemCounts(CpuSnapshot &snapshot) const;
 
     QString m_root;
     QVector<CoreTimes> m_previous;

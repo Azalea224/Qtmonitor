@@ -1,39 +1,54 @@
 #pragma once
 
-#include <QWidget>
+#include <QVector>
 
 #include "../providers/cpuprovider.h"
+#include "resourcepage.h"
 
-class QLabel;
 class QGridLayout;
+class QLabel;
+class QStackedWidget;
+class HistoryGraph;
 class MiniGraph;
 class Sampler;
 
-// CPU resource page: overall usage in the header, per-core MiniGraph grid
-// as the body.
-class CpuPage : public QWidget
+// CPU page: overall utilization, or one small graph per logical processor
+// (right-click the graph to switch, as in Mission Center), then speed,
+// process and thread counts and the processor's description.
+class CpuPage : public ResourcePage
 {
     Q_OBJECT
 
 public:
+    enum class GraphMode { Overall, LogicalProcessors };
+
     explicit CpuPage(Sampler *sampler, QWidget *parent = nullptr);
 
-protected:
-    void changeEvent(QEvent *event) override;
+    GraphMode graphMode() const { return m_mode; }
+    // Remembered across runs.
+    void setGraphMode(GraphMode mode);
 
 private:
+    QWidget *buildCoreView();
     void buildCoreGrid(int coreCount);
-    QWidget *buildDetailsBox();
+    void showGraphMenu(const QPoint &position);
     void onCpuSample(const CpuSnapshot &snapshot);
 
-    QLabel *m_summary;
-    QLabel *m_detail;
-    QLabel *m_governorValue = nullptr;    // refreshed every tick
-    QLabel *m_powerPrefValue = nullptr;   // refreshed every tick
-    QVector<QLabel *> m_secondaryLabels;
-
+    GraphMode m_mode = GraphMode::Overall;
+    QStackedWidget *m_graphStack;
+    HistoryGraph *m_overallGraph;
+    int m_overallSeries = -1;
+    QWidget *m_coreView = nullptr;
+    QGridLayout *m_coreGrid = nullptr;
     QVector<MiniGraph *> m_coreGraphs;
-    QGridLayout *m_coreGrid;
 
-    static constexpr int kHistorySeconds = 60;
+    QLabel *m_utilizationStat;
+    QLabel *m_speedStat;
+    QLabel *m_processesStat;
+    QLabel *m_threadsStat;
+    QLabel *m_openFilesStat;
+    QLabel *m_uptimeStat;
+    QLabel *m_logicalValue = nullptr;
+    QLabel *m_governorValue = nullptr;  // refreshed every tick
+    QLabel *m_powerPrefValue = nullptr; // refreshed every tick
 };

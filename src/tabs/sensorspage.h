@@ -2,9 +2,9 @@
 
 #include <QHash>
 #include <QVector>
-#include <QWidget>
 
 #include "../providers/hwmonprovider.h"
+#include "resourcepage.h"
 
 class QGridLayout;
 class QLabel;
@@ -17,8 +17,8 @@ class Sampler;
 // One page rather than one per chip, which is how disks, GPUs and interfaces
 // are handled. A machine here has six chips and would have contributed six
 // nav rows for what is really one question ("how hot is this box?"), in a nav
-// only 170-220px wide. Chips become group boxes on a single page instead.
-class SensorsPage : public QWidget
+// only 300px wide. Chips become tables under one graph instead.
+class SensorsPage : public ResourcePage
 {
     Q_OBJECT
 
@@ -26,20 +26,17 @@ public:
     SensorsPage(Sampler *sampler, const QVector<SensorChipInfo> &chips,
                 QWidget *parent = nullptr);
 
-protected:
-    void changeEvent(QEvent *event) override;
-
 private:
-    void applyTheme();
-    QWidget *buildChipBox(const SensorChipInfo &chip);
+    void applySeriesColors();
+    void addChip(const SensorChipInfo &chip);
     void onSensorsSample(const QVector<SensorChipSnapshot> &snapshots);
     void applyTemperatureUnit();
     QString formatReading(SensorChannelInfo::Kind kind, double value) const;
 
     const QVector<SensorChipInfo> m_chips;
 
-    QLabel *m_summary = nullptr;
-    QLabel *m_detail = nullptr;
+    QLabel *m_hottestStat = nullptr;
+    QLabel *m_readingsStat = nullptr;
     HistoryGraph *m_temperatureGraph = nullptr;
 
     // Chart series index per chip id. Only chips with at least one
@@ -49,7 +46,4 @@ private:
     // Value label per "<chipId>/<channelId>", so a sample updates in place
     // rather than rebuilding rows and fighting text selection.
     QHash<QString, QLabel *> m_valueLabels;
-    QVector<QLabel *> m_secondaryLabels;
-
-    static constexpr int kHistorySeconds = 60;
 };

@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "../settings.h"
+#include "theming.h"
 
 namespace {
 
@@ -215,7 +216,15 @@ QSize HistoryGraph::sizeHint() const
 
 QSize HistoryGraph::minimumSizeHint() const
 {
-    return m_decorations == NoDecorations ? QSize(120, 60) : QSize(200, 160);
+    if (m_decorations == NoDecorations) {
+        return {120, 60};
+    }
+    if (m_decorations == Caption) {
+        // Captions sit outside the plot, so they add height, but the plot
+        // itself still needs enough rows to read a shape from.
+        return {160, 140};
+    }
+    return {200, 160};
 }
 
 QString HistoryGraph::valueLabel(double value, double yMax) const
@@ -263,10 +272,11 @@ QString HistoryGraph::valueLabel(double value, double yMax) const
 
 void HistoryGraph::paintLegend(QPainter &painter, const QRect &row) const
 {
-    const QFontMetrics metrics(font());
+    // Whatever font the caller set: the body font above the plot, the
+    // caption font when it shares the bottom caption row.
+    const QFontMetrics metrics(painter.font());
     QColor dimColor = palette().color(QPalette::WindowText);
     dimColor.setAlpha(160);
-    painter.setFont(font());
 
     int x = row.right() - 4;
     for (int i = m_series.size() - 1; i >= 0; --i) {
@@ -294,6 +304,44 @@ void HistoryGraph::paintLegend(QPainter &painter, const QRect &row) const
     }
 }
 
+int HistoryGraph::flowLegend(QPainter *painter, const QFontMetrics &metrics,
+                             const QPointF &origin, double width, int rowHeight) const
+{
+    constexpr int swatch = 10;
+    constexpr int gap = 14;
+    QColor dimColor = palette().color(QPalette::WindowText);
+    dimColor.setAlpha(160);
+
+    int rows = 1;
+    double x = 0.0;
+    for (const Series &s : m_series) {
+        const double entry = swatch + 4 + metrics.horizontalAdvance(s.name);
+        if (x > 0.0 && x + entry > width) {
+            ++rows;
+            x = 0.0;
+        }
+        if (painter) {
+            const double top = origin.y() + (rows - 1) * rowHeight;
+            const QRectF box(origin.x() + x, top + (rowHeight - swatch) / 2.0, swatch, swatch);
+            const QColor color = seriesColor(s);
+            if (s.dashed) {
+                painter->setPen(QPen(color, 1, Qt::DashLine));
+                painter->setBrush(Qt::NoBrush);
+                painter->drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
+            } else {
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(color);
+                painter->drawRoundedRect(box, 2, 2);
+            }
+            painter->setPen(dimColor);
+            painter->drawText(QRectF(box.right() + 4, top, width, rowHeight),
+                              Qt::AlignLeft | Qt::AlignVCenter, s.name);
+        }
+        x += entry + gap;
+    }
+    return rows;
+}
+
 void HistoryGraph::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -315,16 +363,45 @@ void HistoryGraph::paintEvent(QPaintEvent *event)
     const bool showTitle = m_decorations.testFlag(Title) && !m_title.isEmpty();
     const bool showLegend = m_decorations.testFlag(Legend) && !m_series.isEmpty();
     const bool showAxes = m_decorations.testFlag(Axes);
+    const bool showCaption = m_decorations.testFlag(Caption);
 
     QFont titleFont = font();
     titleFont.setBold(true);
     const QFontMetrics titleMetrics(titleFont);
     const QFontMetrics axisMetrics(font());
 
-    const int titleHeight = (showTitle || showLegend) ? titleMetrics.height() + 8 : 0;
+    const QFont captionFont = theming::captionFont(font());
+    const QFontMetrics captionMetrics(captionFont);
+    const int captionHeight = captionMetrics.height() + 4;
+
+    // With captions the legend moves below the frame, beside the window
+    // length, so the top row stays title-and-maximum as in Mission Center.
+    const bool legendOnTop = showLegend && !showCaption;
+    int titleHeight = (showTitle || legendOnTop) ? titleMetrics.height() + 8 : 0;
+    int bottomHeight = 0;
+    // A legend that fits shares the bottom row with the window length, on
+    // the right; a longer one (Sensors' one series per chip) flows onto rows
+    // of its own underneath.
+    bool legendInline = false;
+    int legendRows = 0;
+    if (showCaption) {
+        titleHeight = qMax(titleHeight, captionHeight);
+        bottomHeight = captionHeight;
+        if (showLegend) {
+            const double available = width() - 1.0;
+            const double windowWidth =
+                captionMetrics.horizontalAdvance(tr("%1 seconds").arg(m_historySeconds)) + 24;
+            legendInline =
+                flowLegend(nullptr, captionMetrics, {}, available - windowWidth, 0) == 1;
+            if (!legendInline) {
+                legendRows = flowLegend(nullptr, captionMetrics, {}, available, 0);
+                bottomHeight += legendRows * captionHeight;
+            }
+        }
+    }
     const int yLabelWidth =
         showAxes ? axisMetrics.horizontalAdvance(valueLabel(yMax, yMax)) + 10 : 0;
-    const int xLabelHeight = showAxes ? axisMetrics.height() + 4 : 0;
+    const int xLabelHeight = qMax(showAxes ? axisMetrics.height() + 4 : 0, bottomHeight);
 
     // Half-pixel inset so the 1px frame lands on whole device pixels.
     const QRectF plot = QRectF(rect()).adjusted(yLabelWidth + 0.5, titleHeight + 0.5,
@@ -339,8 +416,33 @@ void HistoryGraph::paintEvent(QPaintEvent *event)
         painter.drawText(QRectF(0, 2, width() / 2.0, titleMetrics.height()),
                          Qt::AlignLeft | Qt::AlignVCenter, m_title);
     }
-    if (showLegend) {
+    if (legendOnTop) {
+        painter.setFont(font());
         paintLegend(painter, QRect(0, 2, width(), titleMetrics.height()));
+    }
+    if (showCaption) {
+        painter.setFont(captionFont);
+        painter.setPen(dimColor);
+        const QRectF top(plot.left(), 0, plot.width(), captionMetrics.height());
+        if (!showTitle) {
+            painter.drawText(top, Qt::AlignLeft | Qt::AlignVCenter, m_title);
+        }
+        painter.drawText(top, Qt::AlignRight | Qt::AlignVCenter, valueLabel(yMax, yMax));
+        const QRectF bottom(plot.left(), plot.bottom() + 4, plot.width(),
+                            captionMetrics.height());
+        painter.drawText(bottom, Qt::AlignLeft | Qt::AlignVCenter,
+                         tr("%1 seconds").arg(m_historySeconds));
+        if (showLegend && legendInline) {
+            paintLegend(painter, bottom.toRect());
+        } else {
+            painter.drawText(bottom, Qt::AlignRight | Qt::AlignVCenter,
+                             valueLabel(0.0, yMax));
+            if (showLegend) {
+                flowLegend(&painter, captionMetrics,
+                           QPointF(plot.left(), bottom.top() + captionHeight),
+                           plot.width(), captionHeight);
+            }
+        }
     }
 
     const int rows = rowCount(plot.height());

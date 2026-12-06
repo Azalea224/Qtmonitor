@@ -10,6 +10,22 @@ struct MemorySnapshot {
     quint64 swapTotalBytes = 0;
     quint64 swapFreeBytes = 0;
     quint64 swapUsedBytes = 0;
+
+    quint64 memFreeBytes = 0;     // MemFree: touched by nothing at all
+    quint64 cachedBytes = 0;      // Cached + Buffers
+    quint64 dirtyBytes = 0;       // Dirty + Writeback: cache not yet on disk
+    quint64 committedBytes = 0;   // Committed_AS
+    quint64 commitLimitBytes = 0; // CommitLimit
+
+    // The memory composition bar: three parts that add up to MemTotal by
+    // construction, so the bar can never over- or under-fill.
+    //   used       = MemTotal - MemAvailable (as memUsedBytes)
+    //   dirty      = Dirty + Writeback, capped at what is reclaimable
+    //   reclaimable cache = MemAvailable - MemFree - dirty
+    //   free       = MemFree, capped at MemAvailable
+    quint64 compositionDirtyBytes = 0;
+    quint64 compositionCacheBytes = 0;
+    quint64 compositionFreeBytes = 0;
 };
 
 // Abstract memory metrics source.

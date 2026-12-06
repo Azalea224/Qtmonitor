@@ -1,40 +1,36 @@
 #pragma once
 
-#include <QWidget>
-
 #include "../providers/memoryprovider.h"
+#include "resourcepage.h"
 
 class QLabel;
 class HistoryGraph;
+class MemoryCompositionBar;
 class Sampler;
 
-// Memory resource page: one HistoryGraph with a memory series and a
-// differently coloured swap series, plus summary labels.
-class MemoryPage : public QWidget
+// Memory page: usage over the last minute, a composition bar splitting RAM
+// into in use / dirty / cached / free, then the figures free(1) and
+// /proc/meminfo give and the modules' description.
+class MemoryPage : public ResourcePage
 {
     Q_OBJECT
 
 public:
     explicit MemoryPage(Sampler *sampler, QWidget *parent = nullptr);
 
-protected:
-    void changeEvent(QEvent *event) override;
-
 private:
-    void applyTheme();
-    QWidget *buildDetailsBox();
-    QString formatBytes(quint64 bytes) const;
     void onMemorySample(const MemorySnapshot &snapshot);
 
+    QString m_moduleType;
     HistoryGraph *m_graph;
-    int m_memSeries;
-    int m_swapSeries;
+    int m_series = -1;
     bool m_axisInitialized = false;
+    MemoryCompositionBar *m_composition;
 
-    QLabel *m_summary;
-    QLabel *m_detail;
-    QLabel *m_swapDetail;
-    QVector<QLabel *> m_secondaryLabels;
-
-    static constexpr int kHistorySeconds = 60;
+    QLabel *m_inUseStat;
+    QLabel *m_availableStat;
+    QLabel *m_committedStat;
+    QLabel *m_cachedStat;
+    QLabel *m_dirtyStat;
+    QLabel *m_swapStat;
 };

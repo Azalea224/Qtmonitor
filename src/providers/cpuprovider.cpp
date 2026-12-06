@@ -1,5 +1,6 @@
 #include "cpuprovider.h"
 
+#include <QDirIterator>
 #include <QFile>
 #include <QTextStream>
 
@@ -84,6 +85,73 @@ double ProcfsCpuProvider::meanFreqGhzFromCpuinfo() const
     return count > 0 ? sumMhz / count / 1000.0 : 0.0;
 }
 
+namespace {
+
+// First line of a small procfs file, or an empty string. readLine() rather
+// than readAll(): procfs reports a size of zero.
+QString readFirstLine(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    return QString::fromLatin1(file.readLine()).trimmed();
+}
+
+} // namespace
+
+void ProcfsCpuProvider::readSystemCounts(CpuSnapshot &snapshot) const
+{
+    // Processes: one numeric directory per PID. Threads are not listed at
+    // the top level of /proc, so this counts processes only.
+    int processes = 0;
+    QDirIterator it(m_root + QStringLiteral("/proc"), QDir::Dirs | QDir::NoDotAndDotDot);
+    while (it.hasNext()) {
+        it.next();
+        const QString name = it.fileName();
+        if (!name.isEmpty() && name.front().isDigit()) {
+            ++processes;
+        }
+    }
+    snapshot.processCount = processes > 0 ? processes : -1;
+
+    // "0.52 0.58 0.59 2/1234 5678": the denominator of the fourth field is
+    // every scheduling entity on the system, which on Linux is every thread.
+    const QStringList loadavg =
+        readFirstLine(m_root + QStringLiteral("/proc/loadavg")).split(QLatin1Char(' '));
+    if (loadavg.size() >= 4) {
+        const int slash = loadavg.at(3).indexOf(QLatin1Char('/'));
+        bool ok = false;
+        const int threads = loadavg.at(3).mid(slash + 1).toInt(&ok);
+        if (slash >= 0 && ok) {
+            snapshot.threadCount = threads;
+        }
+    }
+
+    // "allocated  free  max". Since 2.6 the kernel reports free as 0 and
+    // counts only handles in use, but subtracting keeps older kernels right.
+    const QStringList fileNr = readFirstLine(m_root + QStringLiteral("/proc/sys/fs/file-nr"))
+                                   .simplified()
+                                   .split(QLatin1Char(' '));
+    if (fileNr.size() >= 2) {
+        bool allocatedOk = false;
+        bool freeOk = false;
+        const qint64 allocated = fileNr.at(0).toLongLong(&allocatedOk);
+        const qint64 unused = fileNr.at(1).toLongLong(&freeOk);
+        if (allocatedOk && freeOk) {
+            snapshot.openFiles = qMax<qint64>(0, allocated - unused);
+        }
+    }
+
+    bool uptimeOk = false;
+    const double uptime = readFirstLine(m_root + QStringLiteral("/proc/uptime"))
+                              .section(QLatin1Char(' '), 0, 0)
+                              .toDouble(&uptimeOk);
+    if (uptimeOk) {
+        snapshot.uptimeSeconds = uptime;
+    }
+}
+
 CpuSnapshot ProcfsCpuProvider::sample()
 {
     CpuSnapshot snapshot;
@@ -95,6 +163,7 @@ CpuSnapshot ProcfsCpuProvider::sample()
     }
 
     snapshot.currentFreqGhz = meanFreqGhzFromCpuinfo();
+    readSystemCounts(snapshot);
 
     snapshot.contextSwitches = ctxt;
     snapshot.interrupts = intr;

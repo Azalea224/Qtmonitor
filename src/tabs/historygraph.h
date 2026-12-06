@@ -28,6 +28,11 @@ public:
         Title = 0x1,
         Legend = 0x2,
         Axes = 0x4, // value labels at the gridlines, "60s ago" / "now"
+        // Mission Center's captions: the title and the axis maximum above
+        // the frame, the window length and the floor below it. The maximum
+        // follows auto-scaling, so it is drawn here rather than by a label
+        // the page would have to keep in step.
+        Caption = 0x8,
         AllDecorations = Title | Legend | Axes,
     };
     Q_DECLARE_FLAGS(Decorations, Decoration)
@@ -107,6 +112,11 @@ private:
     QColor baseColor() const;
     QColor seriesColor(const Series &series) const;
     void paintLegend(QPainter &painter, const QRect &row) const;
+    // The caption-row legend, flowed left to right over as many rows of
+    // `rowHeight` as `width` needs. Returns the row count; paints only when
+    // `painter` is given.
+    int flowLegend(QPainter *painter, const QFontMetrics &metrics, const QPointF &origin,
+                   double width, int rowHeight) const;
 
     // Both take the axis maximum explicitly, because with auto-scaling it is
     // computed per repaint rather than stored.

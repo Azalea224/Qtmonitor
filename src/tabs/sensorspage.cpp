@@ -2,10 +2,7 @@
 
 #include <QEvent>
 #include <QGridLayout>
-#include <QGroupBox>
 #include <QLabel>
-#include <QScrollArea>
-#include <QVBoxLayout>
 
 #include <algorithm>
 
@@ -13,7 +10,6 @@
 #include "../settings.h"
 #include "historygraph.h"
 #include "resourcecolors.h"
-#include "theming.h"
 
 namespace {
 
@@ -36,35 +32,19 @@ bool hasTemperature(const SensorChipInfo &chip)
 
 SensorsPage::SensorsPage(Sampler *sampler, const QVector<SensorChipInfo> &chips,
                          QWidget *parent)
-    : QWidget(parent)
+    : ResourcePage(tr("Sensors"), resourcecolors::sensors(), parent)
     , m_chips(chips)
 {
-    auto *content = new QWidget;
-    auto *layout = new QGridLayout(content);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
-
-    auto summaryFont = font();
-    summaryFont.setPointSize(summaryFont.pointSize() + 4);
-    summaryFont.setBold(true);
-
-    m_summary = new QLabel(tr("Sensors"), content);
-    m_summary->setFont(summaryFont);
-    layout->addWidget(m_summary, 0, 0);
-
-    m_detail = new QLabel(content);
-    m_secondaryLabels.append(m_detail);
-    layout->addWidget(m_detail, 0, 1, Qt::AlignRight);
+    // The per-chip tables are wider than a side column.
+    setDetailsBelow(true);
 
     // One series per chip, plotting that chip's hottest channel, rather than
-    // one series per channel. This box has nine temperature channels across
-    // six chips: nine lines and a nine-entry legend would be unreadable,
-    // where "CPU, GPU, NVMe drive, Memory module 1..." maps onto things a
-    // reader recognises. The per-channel detail is in the boxes below.
-    m_temperatureGraph =
-        new HistoryGraph(tr("Temperatures"), kHistorySeconds, content);
-    m_temperatureGraph->setDecorations(HistoryGraph::AllDecorations);
-    m_temperatureGraph->setColor(resourcecolors::sensors());
+    // one per channel. This box has nine temperature channels across six
+    // chips: nine lines would be unreadable, where "CPU, GPU, NVMe drive,
+    // Memory module 1..." maps onto things a reader recognises. The
+    // per-channel readings are in the tables below.
+    m_temperatureGraph = addGraph(tr("Temperatures"));
+    m_temperatureGraph->setDecorations(HistoryGraph::Caption | HistoryGraph::Legend);
     for (const SensorChipInfo &chip : m_chips) {
         if (hasTemperature(chip)) {
             m_temperatureSeries.insert(
@@ -74,25 +54,17 @@ SensorsPage::SensorsPage(Sampler *sampler, const QVector<SensorChipInfo> &chips,
     // Six series' worth of translucent fill stacks into an opaque block; see
     // HistoryGraph::setFilled. Lines alone read cleanly at this count.
     m_temperatureGraph->setFilled(m_temperatureSeries.size() <= 2);
-    layout->addWidget(m_temperatureGraph, 1, 0, 1, 2);
-    layout->setRowStretch(1, 1);
+    m_temperatureGraph->setMinimumHeight(260);
 
-    int row = 2;
+    m_hottestStat = addStat(tr("Hottest"));
+    m_readingsStat = addStat(tr("Readings"));
+
     for (const SensorChipInfo &chip : m_chips) {
-        layout->addWidget(buildChipBox(chip), row++, 0, 1, 2);
+        addChip(chip);
     }
 
-    auto *scroll = new QScrollArea(this);
-    scroll->setWidget(content);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-
-    auto *pageLayout = new QVBoxLayout(this);
-    pageLayout->setContentsMargins(0, 0, 0, 0);
-    pageLayout->addWidget(scroll);
-
     applyTemperatureUnit();
-    applyTheme();
+    applySeriesColors();
 
     connect(sampler, &Sampler::sensorsSampled, this, &SensorsPage::onSensorsSample);
     // The chart plots whatever unit is configured, and its buffer holds bare
@@ -150,7 +122,7 @@ QString SensorsPage::formatReading(SensorChannelInfo::Kind kind, double value) c
     return {};
 }
 
-QWidget *SensorsPage::buildChipBox(const SensorChipInfo &chip)
+void SensorsPage::addChip(const SensorChipInfo &chip)
 {
     // The driver name stays visible next to the friendly one. "CPU" is what
     // most people want; "k10temp" is what anyone cross-checking against
@@ -160,49 +132,49 @@ QWidget *SensorsPage::buildChipBox(const SensorChipInfo &chip)
     if (chip.displayName != chip.name) {
         title = tr("%1 · %2").arg(chip.displayName, chip.name);
     }
+    addDetailHeading(title);
 
-    auto *box = new QGroupBox(title, this);
-    auto *grid = new QGridLayout(box);
-    grid->setContentsMargins(12, 8, 12, 8);
+    auto *table = new QWidget;
+    auto *grid = new QGridLayout(table);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(16);
+    grid->setVerticalSpacing(4);
+    // Modest minimums so the table still fits a narrow window; the name
+    // column grows with the longest label.
+    grid->setColumnMinimumWidth(0, 120);
+    grid->setColumnMinimumWidth(1, 64);
     grid->setColumnStretch(2, 1);
 
     int row = 0;
     if (!chip.alsoShownIn.isEmpty()) {
-        auto *note = new QLabel(tr("Also shown on %1").arg(chip.alsoShownIn), box);
-        m_secondaryLabels.append(note);
+        auto *note = markSecondary(new QLabel(tr("Also shown on %1").arg(chip.alsoShownIn), table));
         grid->addWidget(note, row++, 0, 1, 3);
     }
 
     for (const SensorChannelInfo &channel : chip.channels) {
-        auto *nameLabel = new QLabel(channel.label + QLatin1Char(':'), box);
-        auto *valueLabel = new QLabel(QStringLiteral("—"), box);
+        auto *nameLabel = markSecondary(new QLabel(channel.label, table));
+        auto *valueLabel = new QLabel(QStringLiteral("—"), table);
         valueLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-
         grid->addWidget(nameLabel, row, 0, Qt::AlignLeft | Qt::AlignTop);
         grid->addWidget(valueLabel, row, 1, Qt::AlignRight | Qt::AlignTop);
 
-        // Limits are genuinely optional — k10temp on this box publishes
-        // neither — so the column is simply absent for chips that keep quiet
-        // rather than being filled with a placeholder.
+        // Limits are genuinely optional — k10temp publishes neither — so the
+        // column is simply empty for chips that keep quiet.
         QString limit;
         if (channel.criticalLimit > 0.0) {
-            limit = tr("critical at %1")
-                        .arg(formatReading(channel.kind, channel.criticalLimit));
+            limit = tr("critical at %1").arg(formatReading(channel.kind, channel.criticalLimit));
         } else if (channel.highLimit > 0.0) {
-            limit = tr("high at %1")
-                        .arg(formatReading(channel.kind, channel.highLimit));
+            limit = tr("high at %1").arg(formatReading(channel.kind, channel.highLimit));
         }
         if (!limit.isEmpty()) {
-            auto *limitLabel = new QLabel(limit, box);
-            m_secondaryLabels.append(limitLabel);
-            grid->addWidget(limitLabel, row, 2, Qt::AlignLeft | Qt::AlignTop);
+            grid->addWidget(markSecondary(new QLabel(limit, table)), row, 2,
+                            Qt::AlignLeft | Qt::AlignTop);
         }
 
         m_valueLabels.insert(channelKey(chip.id, channel.id), valueLabel);
         ++row;
     }
-
-    return box;
+    addDetailWidget(table);
 }
 
 void SensorsPage::onSensorsSample(const QVector<SensorChipSnapshot> &snapshots)
@@ -251,21 +223,19 @@ void SensorsPage::onSensorsSample(const QVector<SensorChipSnapshot> &snapshots)
         }
     }
 
-    m_detail->setText(hottest >= 0.0
-                          ? tr("%1 readings · hottest %2")
-                                .arg(readable)
-                                .arg(Settings::instance().formatTemperature(hottest))
-                          : tr("%1 readings").arg(readable));
+    m_hottestStat->setText(hottest >= 0.0 ? Settings::instance().formatTemperature(hottest)
+                                          : QStringLiteral("—"));
+    m_readingsStat->setText(QString::number(readable));
 }
 
-void SensorsPage::applyTheme()
+void SensorsPage::applySeriesColors()
 {
     // One series per chip, so one resource colour cannot tell them apart.
     // They are spread evenly around the hue wheel starting from the sensors
     // colour, keeping its saturation and value so the set still reads as
     // belonging to this page; the frame and grid stay in the base colour.
     const QColor accent = resourcecolors::sensors().toHsv();
-    const int count = qMax(1, m_temperatureSeries.size());
+    const int count = qMax(1, int(m_temperatureSeries.size()));
     int position = 0;
     for (const SensorChipInfo &chip : m_chips) {
         const auto it = m_temperatureSeries.constFind(chip.id);
@@ -277,17 +247,5 @@ void SensorsPage::applyTheme()
                      accent.hsvSaturation(), accent.value());
         m_temperatureGraph->setSeriesColor(*it, color);
         ++position;
-    }
-
-    for (QLabel *label : m_secondaryLabels) {
-        theming::markSecondary(label, palette());
-    }
-}
-
-void SensorsPage::changeEvent(QEvent *event)
-{
-    QWidget::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange) {
-        applyTheme();
     }
 }

@@ -190,10 +190,14 @@ private slots:
     void cpuCoreCountExcludesAggregateLine();
     void cpuMeanFrequency();
     void cpuMissingProcIsNotAvailable();
+    void cpuReadsSystemCounts();
+    void cpuUnreadableSystemCountsAreUnknown();
 
     void memoryParsesMeminfo();
     void memoryUsedIsTotalMinusAvailable();
     void memorySwapUsedIsTotalMinusFree();
+    void memoryParsesCacheAndCommit();
+    void memoryCompositionAddsUpToTotal();
 
     void networkFirstSampleHasNoRate();
     void networkDerivesRatesFromDelta();
@@ -325,6 +329,47 @@ void TestProviders::cpuMissingProcIsNotAvailable()
     QVERIFY(!provider.isAvailable());
 }
 
+void TestProviders::cpuReadsSystemCounts()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(place(root.path(), QStringLiteral("proc-stat-t0"),
+                  QStringLiteral("proc/stat")));
+    // Three PIDs plus directories that are not processes.
+    for (const char *dir : {"proc/1", "proc/42", "proc/4242", "proc/sys/fs", "proc/net"}) {
+        QVERIFY(QDir().mkpath(root.filePath(QLatin1String(dir))));
+    }
+    QVERIFY(writeFile(root.filePath(QStringLiteral("proc/loadavg")),
+                      "0.52 0.58 0.59 2/1234 5678\n"));
+    QVERIFY(writeFile(root.filePath(QStringLiteral("proc/sys/fs/file-nr")),
+                      "4096\t0\t9223372036854775807\n"));
+    QVERIFY(writeFile(root.filePath(QStringLiteral("proc/uptime")),
+                      "12345.67 98765.43\n"));
+
+    ProcfsCpuProvider provider(root.path());
+    const CpuSnapshot snapshot = provider.sample();
+    QCOMPARE(snapshot.processCount, 3);
+    QCOMPARE(snapshot.threadCount, 1234);
+    QCOMPARE(snapshot.openFiles, qint64(4096));
+    QVERIFY(qAbs(snapshot.uptimeSeconds - 12345.67) < kEpsilon);
+}
+
+void TestProviders::cpuUnreadableSystemCountsAreUnknown()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(place(root.path(), QStringLiteral("proc-stat-t0"),
+                  QStringLiteral("proc/stat")));
+
+    // Only /proc/stat: every count is "not read", never a measured zero.
+    ProcfsCpuProvider provider(root.path());
+    const CpuSnapshot snapshot = provider.sample();
+    QCOMPARE(snapshot.processCount, -1);
+    QCOMPARE(snapshot.threadCount, -1);
+    QCOMPARE(snapshot.openFiles, qint64(-1));
+    QVERIFY(snapshot.uptimeSeconds < 0.0);
+}
+
 // ------------------------------------------------------------------ Memory
 
 void TestProviders::memoryParsesMeminfo()
@@ -370,6 +415,40 @@ void TestProviders::memorySwapUsedIsTotalMinusFree()
 
     ProcfsMemoryProvider provider(root.path());
     QCOMPARE(provider.sample().swapUsedBytes, quint64(8388608 - 4194304) * 1024);
+}
+
+void TestProviders::memoryParsesCacheAndCommit()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(place(root.path(), QStringLiteral("proc-meminfo"),
+                  QStringLiteral("proc/meminfo")));
+
+    const MemorySnapshot snapshot = ProcfsMemoryProvider(root.path()).sample();
+    QCOMPARE(snapshot.memFreeBytes, quint64(8192000) * 1024);
+    // Cached plus Buffers, as free(1) reports buff/cache.
+    QCOMPARE(snapshot.cachedBytes, quint64(8388608 + 524288) * 1024);
+    // Dirty plus Writeback: both are cache that is not yet on disk.
+    QCOMPARE(snapshot.dirtyBytes, quint64(1024 + 1024) * 1024);
+    QCOMPARE(snapshot.committedBytes, quint64(20000000) * 1024);
+    QCOMPARE(snapshot.commitLimitBytes, quint64(24772608) * 1024);
+}
+
+void TestProviders::memoryCompositionAddsUpToTotal()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(place(root.path(), QStringLiteral("proc-meminfo"),
+                  QStringLiteral("proc/meminfo")));
+
+    const MemorySnapshot snapshot = ProcfsMemoryProvider(root.path()).sample();
+    // Available 16384000 = free 8192000 + dirty 2048 + cache 8189952.
+    QCOMPARE(snapshot.compositionFreeBytes, quint64(8192000) * 1024);
+    QCOMPARE(snapshot.compositionDirtyBytes, quint64(2048) * 1024);
+    QCOMPARE(snapshot.compositionCacheBytes, quint64(8189952) * 1024);
+    QCOMPARE(snapshot.memUsedBytes + snapshot.compositionDirtyBytes
+                 + snapshot.compositionCacheBytes + snapshot.compositionFreeBytes,
+             snapshot.memTotalBytes);
 }
 
 // ----------------------------------------------------------------- Network

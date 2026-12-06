@@ -4,172 +4,206 @@
 <context>
     <name>CpuPage</name>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="30"/>
+        <location filename="../src/tabs/cpupage.cpp" line="49"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="39"/>
-        <source>Per-core utilization (%)</source>
+        <location filename="../src/tabs/cpupage.cpp" line="57"/>
+        <source>% Utilization</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="106"/>
-        <source>Details</source>
+        <location filename="../src/tabs/cpupage.cpp" line="62"/>
+        <location filename="../src/tabs/cpupage.cpp" line="71"/>
+        <source>Utilization</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="131"/>
-        <source>Model</source>
+        <location filename="../src/tabs/cpupage.cpp" line="72"/>
+        <source>Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="133"/>
+        <location filename="../src/tabs/cpupage.cpp" line="73"/>
+        <source>Processes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="74"/>
+        <source>Threads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="77"/>
+        <source>Open files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="78"/>
+        <source>Up time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="81"/>
         <source>Max speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="134"/>
+        <location filename="../src/tabs/cpupage.cpp" line="81"/>
+        <location filename="../src/tabs/cpupage.cpp" line="192"/>
         <source>%1 GHz</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="136"/>
+        <location filename="../src/tabs/cpupage.cpp" line="83"/>
+        <location filename="../src/tabs/cpupage.cpp" line="165"/>
+        <source>Logical processors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="84"/>
         <source>Driver</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="137"/>
+        <location filename="../src/tabs/cpupage.cpp" line="85"/>
         <source>Governor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="138"/>
+        <location filename="../src/tabs/cpupage.cpp" line="86"/>
         <source>Power preference</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="142"/>
-        <source>Cache (%1)</source>
+        <location filename="../src/tabs/cpupage.cpp" line="88"/>
+        <source>%1 cache</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/cpupage.cpp" line="149"/>
+        <location filename="../src/tabs/cpupage.cpp" line="107"/>
+        <source>% Utilization of each logical processor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="144"/>
+        <source>CPU %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="162"/>
+        <source>Change graph to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="164"/>
+        <source>Overall utilization</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="191"/>
+        <source>%1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/cpupage.cpp" line="91"/>
         <source>Instruction sets</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/cpupage.cpp" line="166"/>
-        <source>CPU — %1% overall</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/cpupage.cpp" line="168"/>
-        <source>%1 logical CPUs · %2 GHz</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>DiskPage</name>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="43"/>
-        <source>Disk throughput</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/diskpage.cpp" line="48"/>
+        <location filename="../src/tabs/diskpage.cpp" line="33"/>
         <source>Read</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="49"/>
+        <location filename="../src/tabs/diskpage.cpp" line="34"/>
         <source>Write</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="58"/>
+        <location filename="../src/tabs/diskpage.cpp" line="22"/>
+        <location filename="../src/tabs/diskpage.cpp" line="38"/>
         <source>Active time</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="63"/>
+        <location filename="../src/tabs/diskpage.cpp" line="25"/>
         <source>Active</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="105"/>
-        <source>Details</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/diskpage.cpp" line="113"/>
+        <location filename="../src/tabs/diskpage.cpp" line="43"/>
         <source>Device</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="115"/>
+        <location filename="../src/tabs/diskpage.cpp" line="44"/>
         <source>Type</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="116"/>
+        <location filename="../src/tabs/diskpage.cpp" line="45"/>
         <source>Capacity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="118"/>
+        <location filename="../src/tabs/diskpage.cpp" line="46"/>
         <source>Bus address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="120"/>
+        <location filename="../src/tabs/diskpage.cpp" line="40"/>
         <source>Read speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="122"/>
+        <location filename="../src/tabs/diskpage.cpp" line="41"/>
         <source>Write speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="124"/>
+        <location filename="../src/tabs/diskpage.cpp" line="39"/>
         <source>Average queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="132"/>
+        <location filename="../src/tabs/diskpage.cpp" line="13"/>
+        <source>Disk %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/diskpage.cpp" line="30"/>
+        <source>Transfer rate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/diskpage.cpp" line="51"/>
         <source>Filesystems</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="176"/>
+        <location filename="../src/tabs/diskpage.cpp" line="93"/>
         <source> (+%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="179"/>
+        <location filename="../src/tabs/diskpage.cpp" line="96"/>
         <source>%1 mounted at
 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="202"/>
-        <source>%1 — %2 of %3 used (%4%)</source>
+        <location filename="../src/tabs/diskpage.cpp" line="119"/>
+        <source>%1 · %2 of %3 used (%4%)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/diskpage.cpp" line="236"/>
-        <source>%1 — %2% active</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/diskpage.cpp" line="240"/>
-        <source>%1 read · %2 write</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/diskpage.cpp" line="246"/>
-        <source>%1 requests</source>
+        <location filename="../src/tabs/diskpage.cpp" line="138"/>
+        <source>%1%</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -217,83 +251,79 @@
 <context>
     <name>GpuPage</name>
     <message>
-        <location filename="../src/tabs/gpupage.cpp" line="59"/>
-        <source>GPU utilization</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="64"/>
+        <location filename="../src/tabs/gpupage.cpp" line="44"/>
         <source>GPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/gpupage.cpp" line="65"/>
-        <source>Video</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="74"/>
-        <source>GPU memory</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="83"/>
-        <source>VRAM</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="150"/>
-        <source>Details</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="158"/>
+        <location filename="../src/tabs/gpupage.cpp" line="102"/>
         <source>Driver</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/gpupage.cpp" line="159"/>
+        <location filename="../src/tabs/gpupage.cpp" line="103"/>
         <source>PCI address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/gpupage.cpp" line="161"/>
+        <location filename="../src/tabs/gpupage.cpp" line="96"/>
+        <location filename="../src/tabs/gpupage.cpp" line="105"/>
         <source>Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/gpupage.cpp" line="166"/>
+        <location filename="../src/tabs/gpupage.cpp" line="41"/>
+        <source>Overall utilization</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="67"/>
+        <location filename="../src/tabs/gpupage.cpp" line="156"/>
+        <source>Memory usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="74"/>
+        <location filename="../src/tabs/gpupage.cpp" line="95"/>
+        <location filename="../src/tabs/gpupage.cpp" line="157"/>
+        <source>Video engine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="94"/>
+        <source>Utilization</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="97"/>
         <source>Temperature</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/gpupage.cpp" line="168"/>
+        <location filename="../src/tabs/gpupage.cpp" line="99"/>
+        <source>Clock speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="108"/>
+        <source>Fan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="146"/>
+        <source>Change second graph to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="205"/>
+        <source>%1 / %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/gpupage.cpp" line="77"/>
+        <location filename="../src/tabs/gpupage.cpp" line="98"/>
+        <location filename="../src/tabs/gpupage.cpp" line="158"/>
         <source>Power draw</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="170"/>
-        <source>Clock</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="209"/>
-        <source>%1 — %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="212"/>
-        <source>% utilization</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="214"/>
-        <source>% video engine</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/gpupage.cpp" line="221"/>
-        <source>Memory: %1 / %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -338,12 +368,18 @@
 <context>
     <name>HistoryGraph</name>
     <message>
-        <location filename="../src/tabs/historygraph.cpp" line="360"/>
+        <location filename="../src/tabs/historygraph.cpp" line="393"/>
+        <location filename="../src/tabs/historygraph.cpp" line="434"/>
+        <source>%1 seconds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/historygraph.cpp" line="462"/>
         <source>%1s ago</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/historygraph.cpp" line="363"/>
+        <location filename="../src/tabs/historygraph.cpp" line="465"/>
         <source>now</source>
         <translation type="unfinished"></translation>
     </message>
@@ -489,226 +525,254 @@
 <context>
     <name>MemoryPage</name>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="32"/>
-        <location filename="../src/tabs/memorypage.cpp" line="45"/>
+        <location filename="../src/tabs/memorypage.cpp" line="180"/>
         <source>Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="41"/>
-        <source>Memory / swap usage</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/tabs/memorypage.cpp" line="46"/>
-        <source>Swap</source>
+        <location filename="../src/tabs/memorypage.cpp" line="187"/>
+        <location filename="../src/tabs/memorypage.cpp" line="192"/>
+        <source>In use</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="90"/>
-        <source>Details</source>
+        <location filename="../src/tabs/memorypage.cpp" line="47"/>
+        <location filename="../src/tabs/memorypage.cpp" line="196"/>
+        <source>Dirty</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="99"/>
+        <location filename="../src/tabs/memorypage.cpp" line="51"/>
+        <source>Reclaimable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="53"/>
+        <source>Free</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="69"/>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="92"/>
+        <source>Memory composition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="185"/>
+        <source>Memory usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="193"/>
+        <source>Available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="194"/>
+        <source>Committed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="195"/>
+        <source>Cached</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="197"/>
+        <source>Swap used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="200"/>
+        <source>Modules</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="201"/>
         <source>Memory module details unavailable — the udev database has no DMI memory properties on this system (needs systemd 255+ or a boot-time udev trigger).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="125"/>
+        <location filename="../src/tabs/memorypage.cpp" line="213"/>
+        <source>Rated speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="216"/>
         <source>Type</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="126"/>
+        <location filename="../src/tabs/memorypage.cpp" line="217"/>
         <source>Configuration</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="127"/>
+        <location filename="../src/tabs/memorypage.cpp" line="218"/>
         <source>%1 × %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="132"/>
+        <location filename="../src/tabs/memorypage.cpp" line="235"/>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="242"/>
+        <location filename="../src/tabs/memorypage.cpp" line="243"/>
+        <location filename="../src/tabs/memorypage.cpp" line="248"/>
+        <location filename="../src/tabs/memorypage.cpp" line="249"/>
+        <source>%1 GiB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="245"/>
+        <location filename="../src/tabs/memorypage.cpp" line="252"/>
+        <source>%1 / %2 GiB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="254"/>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/memorypage.cpp" line="207"/>
+        <location filename="../src/tabs/memorypage.cpp" line="213"/>
         <source>%1 MT/s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="136"/>
-        <source> (rated %1 MT/s)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/memorypage.cpp" line="139"/>
+        <location filename="../src/tabs/memorypage.cpp" line="207"/>
         <source>Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="141"/>
+        <location filename="../src/tabs/memorypage.cpp" line="219"/>
         <source>Manufacturer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="142"/>
+        <location filename="../src/tabs/memorypage.cpp" line="220"/>
         <source>Part number</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/memorypage.cpp" line="144"/>
+        <location filename="../src/tabs/memorypage.cpp" line="222"/>
         <source>Ranks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/memorypage.cpp" line="177"/>
-        <source>Memory — %1 / %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/memorypage.cpp" line="180"/>
-        <source>%1% used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/memorypage.cpp" line="183"/>
-        <source>Swap: %1 / %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/memorypage.cpp" line="187"/>
-        <source>Swap: none configured</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>NetworkPage</name>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="61"/>
+        <location filename="../src/tabs/networkpage.cpp" line="38"/>
         <source>Throughput</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="66"/>
+        <location filename="../src/tabs/networkpage.cpp" line="41"/>
         <source>Receive</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="67"/>
+        <location filename="../src/tabs/networkpage.cpp" line="42"/>
         <source>Send</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="110"/>
-        <source>Details</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="116"/>
+        <location filename="../src/tabs/networkpage.cpp" line="49"/>
         <source>Interface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="117"/>
-        <source>Type</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="118"/>
+        <location filename="../src/tabs/networkpage.cpp" line="50"/>
         <source>Driver</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="119"/>
+        <location filename="../src/tabs/networkpage.cpp" line="51"/>
         <source>Bus address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="122"/>
+        <location filename="../src/tabs/networkpage.cpp" line="54"/>
         <source>State</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="123"/>
+        <location filename="../src/tabs/networkpage.cpp" line="55"/>
         <source>Link speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="128"/>
+        <location filename="../src/tabs/networkpage.cpp" line="56"/>
+        <source>MTU</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/networkpage.cpp" line="57"/>
         <source>IPv4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="129"/>
+        <location filename="../src/tabs/networkpage.cpp" line="58"/>
         <source>IPv6</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="130"/>
+        <location filename="../src/tabs/networkpage.cpp" line="59"/>
         <source>MAC</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="131"/>
+        <location filename="../src/tabs/networkpage.cpp" line="83"/>
+        <source>, %1 duplex</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/networkpage.cpp" line="107"/>
+        <source>%1 received
+%2 sent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/networkpage.cpp" line="46"/>
         <source>Receiving</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="133"/>
+        <location filename="../src/tabs/networkpage.cpp" line="47"/>
         <source>Sending</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="135"/>
+        <location filename="../src/tabs/networkpage.cpp" line="60"/>
         <source>Since boot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="137"/>
+        <location filename="../src/tabs/networkpage.cpp" line="61"/>
         <source>Errors / drops</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="169"/>
-        <source>%1 — %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="171"/>
+        <location filename="../src/tabs/networkpage.cpp" line="80"/>
         <source>connected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="172"/>
+        <location filename="../src/tabs/networkpage.cpp" line="80"/>
         <source>not connected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/networkpage.cpp" line="173"/>
-        <source>%1 down · %2 up</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="177"/>
-        <source>unknown</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="180"/>
-        <source> · %1 duplex</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="183"/>
-        <source> · MTU %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="208"/>
-        <source>%1 received · %2 sent</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/networkpage.cpp" line="212"/>
+        <location filename="../src/tabs/networkpage.cpp" line="111"/>
         <source>%1 / %2 in · %3 / %4 out</source>
         <translation type="unfinished"></translation>
     </message>
@@ -754,28 +818,83 @@
 <context>
     <name>PerformancePage</name>
     <message>
-        <location filename="../src/tabs/performancepage.cpp" line="117"/>
+        <location filename="../src/tabs/performancepage.cpp" line="48"/>
+        <source>Devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="53"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/performancepage.cpp" line="119"/>
+        <location filename="../src/tabs/performancepage.cpp" line="55"/>
         <source>Memory</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/performancepage.cpp" line="163"/>
+        <location filename="../src/tabs/performancepage.cpp" line="95"/>
         <source>GPU %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/performancepage.cpp" line="164"/>
+        <location filename="../src/tabs/performancepage.cpp" line="95"/>
         <source>GPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/performancepage.cpp" line="205"/>
+        <location filename="../src/tabs/performancepage.cpp" line="99"/>
+        <source>No readings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="111"/>
+        <source>Disk %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="140"/>
         <source>Sensors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="189"/>
+        <source>%1% · %2 GHz</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="200"/>
+        <source>%1 / %2 GiB (%3%)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="204"/>
+        <source>Swap %1 / %2 GiB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="207"/>
+        <source>No swap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="218"/>
+        <source>%1% active</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="230"/>
+        <source>S: %1  R: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="250"/>
+        <source>%1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/performancepage.cpp" line="280"/>
+        <source>Hottest %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1132,68 +1251,68 @@ Send SIGKILL to force it to stop?</source>
 <context>
     <name>SensorsPage</name>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="51"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="35"/>
         <source>Sensors</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="65"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="46"/>
         <source>Temperatures</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="140"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="59"/>
+        <source>Hottest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/sensorspage.cpp" line="60"/>
+        <source>Readings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/tabs/sensorspage.cpp" line="112"/>
         <source>%1 RPM</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="142"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="114"/>
         <source>%1 V</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="144"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="116"/>
         <source>%1 W</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="146"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="118"/>
         <source>%1 A</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="148"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="120"/>
         <source>%1 %</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="161"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="133"/>
         <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="171"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="150"/>
         <source>Also shown on %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="189"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="165"/>
         <source>critical at %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="192"/>
+        <location filename="../src/tabs/sensorspage.cpp" line="167"/>
         <source>high at %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="255"/>
-        <source>%1 readings · hottest %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/tabs/sensorspage.cpp" line="258"/>
-        <source>%1 readings</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

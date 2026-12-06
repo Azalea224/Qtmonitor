@@ -7,3 +7,6 @@ SwapCached:            0 kB
 SwapTotal:       8388608 kB
 SwapFree:        4194304 kB
 Dirty:              1024 kB
+Writeback:          1024 kB
+CommitLimit:    24772608 kB
+Committed_AS:   20000000 kB

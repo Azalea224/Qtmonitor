@@ -1,17 +1,11 @@
 #include "networkpage.h"
 
-#include <QEvent>
-#include <QGridLayout>
-#include <QGroupBox>
 #include <QLabel>
-#include <QScrollArea>
-#include <QVBoxLayout>
 
 #include "../formatting.h"
 #include "../sampler.h"
 #include "historygraph.h"
 #include "resourcecolors.h"
-#include "theming.h"
 
 namespace {
 
@@ -33,127 +27,40 @@ QString formatLinkSpeed(int megabitsPerSecond)
 
 NetworkPage::NetworkPage(Sampler *sampler, const NetworkDeviceInfo &device,
                          QWidget *parent)
-    : QWidget(parent)
+    : ResourcePage(device.kind, resourcecolors::network(), parent)
     , m_device(device)
 {
-    auto *content = new QWidget;
-    auto *layout = new QGridLayout(content);
-    layout->setContentsMargins(16, 16, 16, 16);
-    layout->setSpacing(12);
-
-    auto summaryFont = font();
-    summaryFont.setPointSize(summaryFont.pointSize() + 4);
-    summaryFont.setBold(true);
-
-    m_summary = new QLabel(m_device.name, content);
-    m_summary->setFont(summaryFont);
-    layout->addWidget(m_summary, 0, 0);
-
-    m_detail = new QLabel(content);
-    m_secondaryLabels.append(m_detail);
-    layout->addWidget(m_detail, 0, 1, Qt::AlignRight);
+    setDeviceName(m_device.id);
 
     // Scaling to the link speed would leave ordinary traffic invisible: a
     // browsing session on a 2.5 Gb/s port never leaves the bottom pixel. The
-    // axis follows the data instead and labels itself in absolute units, so
-    // nothing is hidden by the rescale.
-    m_throughputGraph =
-        new HistoryGraph(tr("Throughput"), kHistorySeconds, content);
+    // axis follows the data instead and its caption says where the top is.
+    m_throughputGraph = addGraph(tr("Throughput"));
     m_throughputGraph->setAxisFormat(HistoryGraph::AxisFormat::ByteRate);
     m_throughputGraph->setAutoScale(true, 64.0 * 1024.0);
-    m_throughputGraph->setDecorations(HistoryGraph::AllDecorations);
-    m_throughputGraph->setColor(resourcecolors::network());
     m_receiveSeries = m_throughputGraph->addSeries(tr("Receive"));
     m_sendSeries = m_throughputGraph->addSeries(tr("Send"));
     m_throughputGraph->setSeriesDashed(m_sendSeries, true);
-    layout->addWidget(m_throughputGraph, 1, 0, 1, 2);
-    layout->setRowStretch(1, 1);
+    m_throughputGraph->setDecorations(HistoryGraph::Caption | HistoryGraph::Legend);
 
-    layout->addWidget(buildDetailsBox(), 2, 0, 1, 2);
-    layout->setRowStretch(3, 1);
+    m_receiveStat = addStat(tr("Receiving"));
+    m_sendStat = addStat(tr("Sending"));
 
-    auto *scroll = new QScrollArea(this);
-    scroll->setWidget(content);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-
-    auto *pageLayout = new QVBoxLayout(this);
-    pageLayout->setContentsMargins(0, 0, 0, 0);
-    pageLayout->addWidget(scroll);
-
-    applyTheme();
+    addDetail(tr("Interface"), m_device.id);
+    addDetail(tr("Driver"), m_device.driver);
+    addDetail(tr("Bus address"), m_device.busPath);
+    // Live values: a cable can be pulled and an address handed back by DHCP
+    // without the app restarting.
+    m_stateValue = addDetail(tr("State"), QStringLiteral("—"));
+    m_speedValue = addDetail(tr("Link speed"), QStringLiteral("—"));
+    m_mtuValue = addDetail(tr("MTU"), QStringLiteral("—"));
+    m_ipv4Value = addDetail(tr("IPv4"), QStringLiteral("—"), true);
+    m_ipv6Value = addDetail(tr("IPv6"), QStringLiteral("—"), true);
+    m_macValue = addDetail(tr("MAC"), QStringLiteral("—"));
+    m_totalsValue = addDetail(tr("Since boot"), QStringLiteral("—"));
+    m_errorsValue = addDetail(tr("Errors / drops"), QStringLiteral("—"));
 
     connect(sampler, &Sampler::networkSampled, this, &NetworkPage::onNetworkSample);
-}
-
-void NetworkPage::addDetailRow(QGridLayout *grid, int &row, const QString &key,
-                               const QString &value, QLabel **out)
-{
-    if (value.isEmpty()) {
-        return;
-    }
-    auto *box = grid->parentWidget();
-    auto *keyLabel = new QLabel(key + QLatin1Char(':'), box);
-    auto *valueLabel = new QLabel(value, box);
-    valueLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_secondaryLabels.append(valueLabel);
-    grid->addWidget(keyLabel, row, 0, Qt::AlignLeft | Qt::AlignTop);
-    grid->addWidget(valueLabel, row, 1, Qt::AlignLeft | Qt::AlignTop);
-    ++row;
-    if (out) {
-        *out = valueLabel;
-    }
-}
-
-QWidget *NetworkPage::buildDetailsBox()
-{
-    auto *box = new QGroupBox(tr("Details"), this);
-    auto *grid = new QGridLayout(box);
-    grid->setContentsMargins(12, 8, 12, 8);
-    grid->setColumnStretch(1, 1);
-
-    int row = 0;
-    addDetailRow(grid, row, tr("Interface"), m_device.id);
-    addDetailRow(grid, row, tr("Type"), m_device.kind);
-    addDetailRow(grid, row, tr("Driver"), m_device.driver);
-    addDetailRow(grid, row, tr("Bus address"), m_device.busPath);
-    // Live values, refreshed each tick — a cable can be pulled and an address
-    // can be handed back by DHCP without the app restarting.
-    addDetailRow(grid, row, tr("State"), QStringLiteral("—"), &m_stateValue);
-    addDetailRow(grid, row, tr("Link speed"), QStringLiteral("—"),
-                 &m_speedValue);
-    // One row per address family rather than one packed line: every detail
-    // value here has to stay a single short line, because a word-wrapped
-    // QLabel is clipped to one line inside a QGridLayout.
-    addDetailRow(grid, row, tr("IPv4"), QStringLiteral("—"), &m_ipv4Value);
-    addDetailRow(grid, row, tr("IPv6"), QStringLiteral("—"), &m_ipv6Value);
-    addDetailRow(grid, row, tr("MAC"), QStringLiteral("—"), &m_macValue);
-    addDetailRow(grid, row, tr("Receiving"), QStringLiteral("—"),
-                 &m_receiveValue);
-    addDetailRow(grid, row, tr("Sending"), QStringLiteral("—"),
-                 &m_sendValue);
-    addDetailRow(grid, row, tr("Since boot"), QStringLiteral("—"),
-                 &m_totalsValue);
-    addDetailRow(grid, row, tr("Errors / drops"), QStringLiteral("—"),
-                 &m_errorsValue);
-
-    return box;
-}
-
-void NetworkPage::applyTheme()
-{
-    for (QLabel *label : m_secondaryLabels) {
-        theming::markSecondary(label, palette());
-    }
-}
-
-void NetworkPage::changeEvent(QEvent *event)
-{
-    if (event->type() == QEvent::PaletteChange
-        || event->type() == QEvent::ApplicationPaletteChange) {
-        applyTheme();
-    }
-    QWidget::changeEvent(event);
 }
 
 void NetworkPage::onNetworkSample(const QVector<NetworkSnapshot> &snapshots)
@@ -166,23 +73,18 @@ void NetworkPage::onNetworkSample(const QVector<NetworkSnapshot> &snapshots)
         m_throughputGraph->pushValue(m_receiveSeries, snapshot.receiveBytesPerSec);
         m_throughputGraph->pushValue(m_sendSeries, snapshot.sendBytesPerSec);
 
-        m_summary->setText(tr("%1 — %2")
-                               .arg(m_device.name,
-                                    snapshot.up ? tr("connected")
-                                                : tr("not connected")));
-        m_detail->setText(tr("%1 down · %2 up")
-                              .arg(formatting::byteRate(snapshot.receiveBytesPerSec),
-                                   formatting::byteRate(snapshot.sendBytesPerSec)));
+        m_receiveStat->setText(formatting::byteRate(snapshot.receiveBytesPerSec));
+        m_sendStat->setText(formatting::byteRate(snapshot.sendBytesPerSec));
 
-        QString state = snapshot.state.isEmpty() ? tr("unknown")
-                                                 : snapshot.state;
+        QString state = snapshot.state.isEmpty()
+            ? (snapshot.up ? tr("connected") : tr("not connected"))
+            : snapshot.state;
         if (!snapshot.duplex.isEmpty()) {
-            state += tr(" · %1 duplex").arg(snapshot.duplex);
-        }
-        if (snapshot.mtu > 0) {
-            state += tr(" · MTU %1").arg(snapshot.mtu);
+            state += tr(", %1 duplex").arg(snapshot.duplex);
         }
         m_stateValue->setText(state);
+        m_mtuValue->setText(snapshot.mtu > 0 ? QString::number(snapshot.mtu)
+                                             : QStringLiteral("—"));
 
         m_speedValue->setText(formatLinkSpeed(snapshot.linkSpeedMbps));
 
@@ -195,17 +97,14 @@ void NetworkPage::onNetworkSample(const QVector<NetworkSnapshot> &snapshots)
             (address.contains(QLatin1Char(':')) ? ipv6 : ipv4).append(address);
         }
         const QString none = QStringLiteral("—");
-        m_ipv4Value->setText(ipv4.isEmpty() ? none
-                                            : ipv4.join(QStringLiteral(" · ")));
-        m_ipv6Value->setText(ipv6.isEmpty() ? none
-                                            : ipv6.join(QStringLiteral(" · ")));
+        // One address per line: an IPv6 address has nowhere to break.
+        m_ipv4Value->setText(ipv4.isEmpty() ? none : ipv4.join(QLatin1Char('\n')));
+        m_ipv6Value->setText(ipv6.isEmpty() ? none : ipv6.join(QLatin1Char('\n')));
         m_macValue->setText(snapshot.macAddress.isEmpty() ? none
                                                           : snapshot.macAddress);
 
-        m_receiveValue->setText(formatting::byteRate(snapshot.receiveBytesPerSec));
-        m_sendValue->setText(formatting::byteRate(snapshot.sendBytesPerSec));
         m_totalsValue->setText(
-            tr("%1 received · %2 sent")
+            tr("%1 received\n%2 sent")
                 .arg(formatting::bytes(snapshot.receiveTotalBytes),
                      formatting::bytes(snapshot.sendTotalBytes)));
         m_errorsValue->setText(
