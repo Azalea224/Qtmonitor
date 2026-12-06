@@ -23,6 +23,7 @@
 #include "tabs/performancepage.h"
 #include "tabs/appspage.h"
 #include "tabs/searchable.h"
+#include "tabs/servicespage.h"
 #include "tabs/startuppage.h"
 #include "tabs/userspage.h"
 
@@ -54,6 +55,8 @@ MainWindow::MainWindow(QWidget *parent)
             false, true);
     addView(new AppsPage(m_sampler, this), QStringLiteral("apps"), Glyph::Apps,
             tr("Apps"), tr("Running apps and processes"), true, false);
+    addView(new ServicesPage(m_sampler, this), QStringLiteral("services"), Glyph::Services,
+            tr("Services"), tr("System and user services"), false, false, true);
     addView(new StartupPage(this), QStringLiteral("startup"), Glyph::Startup,
             tr("Startup"), tr("What starts with your session"), false, false);
     addView(new UsersPage(m_sampler, this), QStringLiteral("users"), Glyph::Users,
@@ -109,11 +112,11 @@ MainWindow::~MainWindow() = default;
 
 void MainWindow::addView(QWidget *page, const QString &key, Glyph glyph,
                          const QString &text, const QString &toolTip,
-                         bool needsProcesses, bool needsResources)
+                         bool needsProcesses, bool needsResources, bool needsServices)
 {
     m_stack->addWidget(page);
     m_header->addView(glyphIcon(glyph), text, toolTip);
-    m_views.append({page, key, needsProcesses, needsResources});
+    m_views.append({page, key, needsProcesses, needsResources, needsServices});
 }
 
 void MainWindow::showView(int index)
@@ -141,6 +144,7 @@ void MainWindow::showView(int index)
 
     m_sampler->setProcessSamplingEnabled(view.needsProcesses);
     m_sampler->setResourceSamplingEnabled(view.needsResources);
+    m_sampler->setServiceSamplingEnabled(view.needsServices);
 }
 
 void MainWindow::setSearchVisible(bool visible)

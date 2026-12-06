@@ -15,6 +15,7 @@ qt_add_executable(tst_providers
     ../src/desktopfile.cpp
     ../src/providers/appidentity.cpp
     ../src/providers/processdetails.cpp
+    ../src/providers/servicedata.cpp
     ../src/providers/cpuprovider.cpp
     ../src/providers/diskprovider.cpp
     ../src/providers/drmgpuprovider.cpp
@@ -71,6 +72,27 @@ target_link_libraries(tst_processmodel PRIVATE
 add_test(NAME processmodel COMMAND tst_processmodel)
 
 set_tests_properties(processmodel PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
+
+# ServiceModel: sections, the per-section diff and the state filter. QtCore
+# only, like the process model.
+qt_add_executable(tst_servicemodel
+    tst_servicemodel.cpp
+    ../src/servicemodel.cpp
+    ../src/providers/servicedata.cpp
+)
+
+target_include_directories(tst_servicemodel PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(tst_servicemodel PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+
+add_test(NAME servicemodel COMMAND tst_servicemodel)
+
+set_tests_properties(servicemodel PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )
 

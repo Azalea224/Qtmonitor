@@ -9,8 +9,10 @@
 #include "providers/memoryprovider.h"
 #include "providers/networkprovider.h"
 #include "providers/processprovider.h"
+#include "providers/servicedata.h"
 
 class QTimer;
+class ServiceProvider;
 
 // Drives all data providers on a single QTimer and emits fresh snapshots.
 // Lives on the GUI thread; providers are synchronous /proc reads which are
@@ -38,6 +40,10 @@ public:
     // hwmon read is a hardware transaction costing milliseconds.
     void setResourceSamplingEnabled(bool enabled);
 
+    // systemd units, only while the Services view is on screen: each tick
+    // asks both service managers for their lists over D-Bus.
+    void setServiceSamplingEnabled(bool enabled);
+
     // GPUs, disks and interfaces are all enumerated once at construction; the
     // UI builds a page per device from these lists.
     const GpuRegistry &gpus() const { return m_gpuRegistry; }
@@ -60,6 +66,7 @@ signals:
     void networkSampled(const QVector<NetworkSnapshot> &snapshots);
     void sensorsSampled(const QVector<SensorChipSnapshot> &snapshots);
     void processesSampled(const ProcessSnapshot &snapshot);
+    void servicesSampled(const ServiceSnapshot &snapshot);
 
 private:
     void tick();
@@ -82,4 +89,6 @@ private:
     QVector<GpuSnapshot> m_lastGpuSnapshots;
     bool m_processSamplingEnabled = false;
     bool m_resourceSamplingEnabled = false;
+    ServiceProvider *m_serviceProvider;
+    bool m_serviceSamplingEnabled = false;
 };

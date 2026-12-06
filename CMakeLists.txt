@@ -47,6 +47,8 @@ qt_add_executable(qtmonitor
     src/mainwindow.cpp
     src/mainwindow.h
     src/processmodel.cpp
+    src/servicemodel.cpp
+    src/servicemodel.h
     src/processmodel.h
     src/sampler.cpp
     src/sampler.h
@@ -58,6 +60,10 @@ qt_add_executable(qtmonitor
     src/providers/appidentity.h
     src/providers/processdetails.cpp
     src/providers/processdetails.h
+    src/providers/servicedata.cpp
+    src/providers/servicedata.h
+    src/providers/serviceprovider.cpp
+    src/providers/serviceprovider.h
     src/providers/cpuprovider.cpp
     src/providers/cpuprovider.h
     src/providers/diskprovider.cpp
@@ -112,6 +118,10 @@ qt_add_executable(qtmonitor
     src/tabs/appspage.h
     src/tabs/framedtree.cpp
     src/tabs/framedtree.h
+    src/tabs/serviceinspector.cpp
+    src/tabs/serviceinspector.h
+    src/tabs/servicespage.cpp
+    src/tabs/servicespage.h
     src/tabs/viewheading.cpp
     src/tabs/viewheading.h
     src/tabs/resourcecolors.h

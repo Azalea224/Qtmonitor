@@ -56,6 +56,11 @@ PillButton *ViewHeading::addButton(const QString &text, const QString &toolTip)
     return button;
 }
 
+void ViewHeading::addWidget(QWidget *widget)
+{
+    m_buttons->addWidget(widget);
+}
+
 void ViewHeading::applyTheme()
 {
     theming::markSecondary(m_subtitle, palette());

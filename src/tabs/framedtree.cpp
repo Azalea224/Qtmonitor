@@ -258,6 +258,31 @@ void FramedTreeView::collapseGroups()
     expandSections();
 }
 
+void FramedTreeView::setModel(QAbstractItemModel *model)
+{
+    QTreeView::setModel(model);
+    if (model) {
+        connect(model, &QAbstractItemModel::rowsRemoved, this, [this] {
+            if (m_clearCurrent) {
+                m_clearCurrent = false;
+                selectionModel()->clear();
+            }
+        });
+    }
+}
+
+void FramedTreeView::rowsAboutToBeRemoved(const QModelIndex &parent, int start, int end)
+{
+    // The current row, or a group it sits in, is among those going away.
+    for (QModelIndex index = currentIndex(); index.isValid(); index = index.parent()) {
+        if (index.parent() == parent && index.row() >= start && index.row() <= end) {
+            m_clearCurrent = true;
+            break;
+        }
+    }
+    QTreeView::rowsAboutToBeRemoved(parent, start, end);
+}
+
 void FramedTreeView::drawBranches(QPainter *painter, const QRect &rect,
                                   const QModelIndex &index) const
 {

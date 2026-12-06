@@ -2,14 +2,19 @@
 
 #include <QTimer>
 
+#include <unistd.h>
+
 #include "providers/gpusensors.h"
+#include "providers/serviceprovider.h"
 
 Sampler::Sampler(QObject *parent)
     : QObject(parent)
     , m_timer(new QTimer(this))
     , m_gpuSensorChips(gpusensors::chips(m_gpuRegistry.devices(), m_sensorProvider.chips()))
+    , m_serviceProvider(new ServiceProvider(QString(), int(sysconf(_SC_NPROCESSORS_ONLN)), this))
 {
     m_timer->setInterval(1000);
+    connect(m_serviceProvider, &ServiceProvider::sampled, this, &Sampler::servicesSampled);
     connect(m_timer, &QTimer::timeout, this, [this] { tick(); });
 }
 
@@ -65,6 +70,19 @@ void Sampler::setResourceSamplingEnabled(bool enabled)
     }
 }
 
+void Sampler::setServiceSamplingEnabled(bool enabled)
+{
+    if (m_serviceSamplingEnabled == enabled) {
+        return;
+    }
+    m_serviceSamplingEnabled = enabled;
+    if (enabled && m_timer->isActive()) {
+        // Shows the last list at once and asks for a fresh one; CPU shares
+        // need two readings, so they appear from the next tick.
+        m_serviceProvider->sample(0);
+    }
+}
+
 ProcessSnapshot Sampler::sampleProcessesWithGpu()
 {
     ProcessSnapshot snapshot = m_processProvider.sample();
@@ -115,5 +133,9 @@ void Sampler::tick()
 
     if (m_processSamplingEnabled) {
         emit processesSampled(sampleProcessesWithGpu());
+    }
+
+    if (m_serviceSamplingEnabled) {
+        m_serviceProvider->sample(m_timer->interval());
     }
 }

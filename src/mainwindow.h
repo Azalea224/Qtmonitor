@@ -32,10 +32,12 @@ private:
         QString key; // persisted as the last open view
         bool needsProcesses;
         bool needsResources;
+        bool needsServices;
     };
 
     void addView(QWidget *page, const QString &key, Glyph glyph, const QString &text,
-                 const QString &toolTip, bool needsProcesses, bool needsResources);
+                 const QString &toolTip, bool needsProcesses, bool needsResources,
+                 bool needsServices = false);
     void showView(int index);
     void setSearchVisible(bool visible);
     void setPaused(bool paused);

@@ -79,12 +79,19 @@ public:
     // Collapses everything but the sections.
     void collapseGroups();
 
+    void setModel(QAbstractItemModel *model) override;
+
 protected:
     void drawBranches(QPainter *painter, const QRect &rect,
                       const QModelIndex &index) const override;
+    void rowsAboutToBeRemoved(const QModelIndex &parent, int start, int end) override;
 
 private:
     bool m_sectionRows = false;
+    // When the selected row goes away, Qt moves the selection to a
+    // neighbour. Here that would arm Stop for a process or service the user
+    // never picked, so the selection is cleared instead.
+    bool m_clearCurrent = false;
 };
 
 class FramedTree : public QWidget

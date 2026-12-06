@@ -21,6 +21,8 @@ public:
 
     // Appends a filled text button to the action row.
     PillButton *addButton(const QString &text, const QString &toolTip);
+    // Appends any other control (a filter, say) to the action row.
+    void addWidget(QWidget *widget);
 
 protected:
     void changeEvent(QEvent *event) override;

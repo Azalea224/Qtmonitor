@@ -30,6 +30,7 @@
 #include "providers/networkprovider.h"
 #include "providers/nvtopgpuprovider.h"
 #include "providers/processdetails.h"
+#include "providers/servicedata.h"
 
 namespace {
 
@@ -253,6 +254,8 @@ private slots:
     void nvtopParsesProcessGpuMemory();
     void detailsReadMainProcessFacts();
     void detailsMarkUnreadableFields();
+    void servicesReadCgroupUsage();
+    void servicesCpuShareFromCgroupDeltas();
 };
 
 // --------------------------------------------------------------------- CPU
@@ -1557,6 +1560,75 @@ void TestProviders::detailsMarkUnreadableFields()
     QVERIFY(!details.oomReadable);
     QVERIFY(details.cgroupPath.isEmpty());
     QCOMPARE(details.startedSecsSinceEpoch, qint64(-1));
+}
+
+namespace {
+
+bool writeCgroup(const QString &root, const QString &group, const QByteArray &cpuStat,
+                 const QByteArray &memory)
+{
+    const QString dir = root + QStringLiteral("/sys/fs/cgroup") + group;
+    if (!QDir().mkpath(dir)) {
+        return false;
+    }
+    QFile cpu(dir + QStringLiteral("/cpu.stat"));
+    if (!cpu.open(QIODevice::WriteOnly) || cpu.write(cpuStat) != cpuStat.size()) {
+        return false;
+    }
+    if (memory.isEmpty()) {
+        return true; // memory controller not enabled here
+    }
+    QFile mem(dir + QStringLiteral("/memory.current"));
+    return mem.open(QIODevice::WriteOnly) && mem.write(memory) == memory.size();
+}
+
+} // namespace
+
+void TestProviders::servicesReadCgroupUsage()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(writeCgroup(root.path(), QStringLiteral("/system.slice/a.service"),
+                        "usage_usec 5338253\nuser_usec 4341751\n", "8847360\n"));
+    QVERIFY(writeCgroup(root.path(), QStringLiteral("/system.slice/b.service"),
+                        "usage_usec 10\n", QByteArray()));
+
+    const services::CgroupUsage a =
+        services::readCgroupUsage(root.path(), QStringLiteral("/system.slice/a.service"));
+    QCOMPARE(a.cpuUsageUsec, qint64(5338253));
+    QCOMPARE(a.memoryBytes, qint64(8847360));
+    // No memory.current: unknown, not zero.
+    const services::CgroupUsage b =
+        services::readCgroupUsage(root.path(), QStringLiteral("/system.slice/b.service"));
+    QCOMPARE(b.memoryBytes, qint64(-1));
+    QCOMPARE(services::readCgroupUsage(root.path(), QString()).cpuUsageUsec, qint64(-1));
+}
+
+void TestProviders::servicesCpuShareFromCgroupDeltas()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const QString group = QStringLiteral("/system.slice/a.service");
+    QVERIFY(writeCgroup(root.path(), group, "usage_usec 1000000\n", "4096\n"));
+
+    services::UsageTracker tracker(root.path(), 4);
+    QVector<ServiceInfo> list(1);
+    list[0].unit = QStringLiteral("a.service");
+    list[0].controlGroup = group;
+
+    tracker.update(list, 1000);
+    QCOMPARE(list[0].cpuPercent, -1.0); // first reading: no delta yet
+    QCOMPARE(list[0].memoryBytes, qint64(4096));
+
+    // 0.5 s of CPU over 1 s on 4 CPUs: 12.5% of total capacity.
+    QVERIFY(writeCgroup(root.path(), group, "usage_usec 1500000\n", "4096\n"));
+    tracker.update(list, 1000);
+    QCOMPARE(list[0].cpuPercent, 12.5);
+
+    // A restarted service's counter starts again: treated as a first reading.
+    QVERIFY(writeCgroup(root.path(), group, "usage_usec 200\n", "4096\n"));
+    tracker.update(list, 1000);
+    QCOMPARE(list[0].cpuPercent, -1.0);
 }
 
 QTEST_MAIN(TestProviders)
