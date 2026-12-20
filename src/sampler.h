@@ -95,6 +95,7 @@ private:
     GpuRegistry m_gpuRegistry;
     QVector<SensorChipInfo> m_gpuSensorChips;
     QVector<GpuSnapshot> m_lastGpuSnapshots;
+    quint64 m_lastMemUsedBytes = 0;
     bool m_processSamplingEnabled = false;
     bool m_resourceSamplingEnabled = false;
     ServiceProvider *m_serviceProvider;

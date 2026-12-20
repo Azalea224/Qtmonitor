@@ -34,6 +34,14 @@ bool isGpuColumn(ProcessModel::Column column)
         || column == ProcessModel::GpuVideo;
 }
 
+// A tooltip as rich text, which Qt wraps; plain text is drawn as one line
+// however long it is.
+QString wrapped(const QString &text)
+{
+    return QStringLiteral("<qt>%1</qt>")
+        .arg(text.toHtmlEscaped().replace(QLatin1Char('\n'), QLatin1String("<br>")));
+}
+
 } // namespace
 
 AppsPage::AppsPage(Sampler *sampler, QWidget *parent)
@@ -245,6 +253,9 @@ void AppsPage::showHeaderMenu(const QPoint &pos)
 {
     FramedTreeView *view = m_tree->view();
     QMenu menu(this);
+    // Resting the pointer on a column says what its values mean. A menu
+    // shows no tooltips unless asked to.
+    menu.setToolTipsVisible(true);
     menu.addSection(tr("Columns"));
 
     for (int column = 0; column < ProcessModel::ColumnCount; ++column) {
@@ -255,6 +266,7 @@ void AppsPage::showHeaderMenu(const QPoint &pos)
             title += tr(" (no GPU detected)");
         }
         QAction *action = menu.addAction(title);
+        action->setToolTip(wrapped(ProcessModel::columnDescription(typed)));
         action->setCheckable(true);
         action->setChecked(!view->isColumnHidden(column));
         // The Name column is the row's identity; hiding it leaves an
@@ -275,11 +287,16 @@ void AppsPage::showRowMenu(const QPoint &pos)
     }
 
     QMenu menu(this);
+    menu.setToolTipsVisible(true);
     QAction *stop = menu.addAction(tr("Stop (SIGTERM)"));
     QAction *forceStop = menu.addAction(tr("Force Stop (SIGKILL)"));
     menu.addSeparator();
     QAction *details = menu.addAction(tr("Details"));
     details->setEnabled(m_detailsButton->isEnabled());
+    // The same words as on the buttons above the list.
+    stop->setToolTip(m_stopButton->toolTip());
+    forceStop->setToolTip(m_forceStopButton->toolTip());
+    details->setToolTip(m_detailsButton->toolTip());
 
     const QAction *chosen = menu.exec(m_tree->view()->viewport()->mapToGlobal(pos));
     if (chosen == stop) {

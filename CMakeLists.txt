@@ -43,6 +43,8 @@ qt_add_executable(qtmonitor
     src/glyphicons.h
     src/headerbar.cpp
     src/headerbar.h
+    src/hosttheme.cpp
+    src/hosttheme.h
     src/formatting.h
     src/mainwindow.cpp
     src/mainwindow.h
@@ -90,6 +92,8 @@ qt_add_executable(qtmonitor
     src/providers/optionaltools.h
     src/providers/processcontrol.cpp
     src/providers/processcontrol.h
+    src/providers/processname.cpp
+    src/providers/processname.h
     src/providers/processprovider.cpp
     src/providers/processprovider.h
     src/providers/sessionprovider.cpp

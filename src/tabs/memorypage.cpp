@@ -18,10 +18,6 @@
 
 namespace {
 
-QString gib(quint64 bytes)
-{
-    return QString::number(bytes / 1073741824.0, 'f', 1);
-}
 
 } // namespace
 
@@ -127,7 +123,8 @@ protected:
             painter.setBrush(part.alpha > 0 ? QBrush(fill) : QBrush(Qt::NoBrush));
             painter.drawRoundedRect(swatch.adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
             painter.setPen(dim);
-            const QString text = QStringLiteral("%1 %2 GiB").arg(part.name, gib(part.bytes));
+            const QString text =
+                QStringLiteral("%1 %2 GiB").arg(part.name, formatting::gib(part.bytes));
             painter.drawText(QRect(lx + 14, ly, width(), lineHeight),
                              Qt::AlignLeft | Qt::AlignVCenter, text);
             lx += 14 + metrics.horizontalAdvance(text) + 16;
@@ -244,20 +241,21 @@ void MemoryPage::onMemorySample(const MemorySnapshot &snapshot)
     m_graph->pushValue(m_series, snapshot.memUsedBytes / 1073741824.0);
     m_composition->setSnapshot(snapshot);
 
-    m_inUseStat->setText(tr("%1 GiB").arg(gib(snapshot.memUsedBytes)));
-    m_availableStat->setText(tr("%1 GiB").arg(gib(snapshot.memAvailableBytes)));
+    m_inUseStat->setText(tr("%1 GiB").arg(formatting::gib(snapshot.memUsedBytes)));
+    m_availableStat->setText(tr("%1 GiB").arg(formatting::gib(snapshot.memAvailableBytes)));
     m_committedStat->setText(snapshot.commitLimitBytes > 0
                                  ? tr("%1 / %2 GiB")
-                                       .arg(gib(snapshot.committedBytes),
-                                            gib(snapshot.commitLimitBytes))
-                                 : tr("%1 GiB").arg(gib(snapshot.committedBytes)));
-    m_cachedStat->setText(tr("%1 GiB").arg(gib(snapshot.cachedBytes)));
+                                       .arg(formatting::gib(snapshot.committedBytes),
+                                            formatting::gib(snapshot.commitLimitBytes))
+                                 : tr("%1 GiB").arg(formatting::gib(snapshot.committedBytes)));
+    m_cachedStat->setText(tr("%1 GiB").arg(formatting::gib(snapshot.cachedBytes)));
     m_dirtyStat->setText(formatting::bytes(snapshot.dirtyBytes));
     updateSwap(snapshot);
 
     m_swapStat->setText(snapshot.swapTotalBytes > 0
                             ? tr("%1 / %2 GiB")
-                                  .arg(gib(snapshot.swapUsedBytes), gib(snapshot.swapTotalBytes))
+                                  .arg(formatting::gib(snapshot.swapUsedBytes),
+                                       formatting::gib(snapshot.swapTotalBytes))
                             : tr("None"));
 }
 

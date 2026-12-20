@@ -22,9 +22,13 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    // Says what a qt5ct/qt6ct/qtengine choice does and does not take over.
+    void updateThemeNote();
+
     QComboBox *m_interval;
     QComboBox *m_temperature;
     QComboBox *m_theme;
+    QLabel *m_themeNote;
     QCheckBox *m_kernelThreads;
     QLabel *m_note;
 };

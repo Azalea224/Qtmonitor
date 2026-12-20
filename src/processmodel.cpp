@@ -255,6 +255,64 @@ QString ProcessModel::columnTitle(Column column)
     return {};
 }
 
+QString ProcessModel::columnDescription(Column column)
+{
+    switch (column) {
+    case Name:
+        return tr("The app, or the process's own name. An app stands for every "
+                  "process it started; expand it to see them.");
+    case Pid:
+        return tr("Process ID: the number the kernel knows the process by. An app "
+                  "shows the ID of its main process.");
+    case Cpu:
+        return tr("Share of the whole machine's processor time, over the last "
+                  "update. 100% is every core fully busy, so one busy thread on a "
+                  "16-thread processor reads about 6%.");
+    case Memory:
+        return tr("Resident memory (RSS): the RAM the process occupies right now, "
+                  "including pages it shares with other processes.\n\n"
+                  "The figure under the heading is the memory in use on the whole "
+                  "system, the same reading as on the Performance view. It is not "
+                  "the sum of the rows, which would count every shared page once "
+                  "per process and leave out what the kernel holds.");
+    case SharedMemory:
+        return tr("The part of Memory that other processes can share: mapped "
+                  "files, such as libraries, and shared memory segments.");
+    case Disk:
+        return tr("Bytes read from and written to storage per second, added "
+                  "together. Shown as — for another user's process, whose I/O "
+                  "counters cannot be read.");
+    case GpuCompute:
+        return tr("Share of the GPU's graphics and compute engines the process is "
+                  "using. Shown as — where it cannot be measured.");
+    case GpuMemory:
+        return tr("Video memory the process has allocated on the GPU.");
+    case User:
+        return tr("The user the process runs as.");
+    case State:
+        return tr("What the process is doing: running, sleeping, waiting for the "
+                  "disk, stopped, or a zombie that has exited and waits for its "
+                  "parent to collect it.");
+    case Nice:
+        return tr("Scheduling priority, from -20 (most favoured) to 19 (least). "
+                  "0 is the default.");
+    case Threads:
+        return tr("How many threads the process has.");
+    case DiskRead:
+        return tr("Bytes read from storage per second.");
+    case DiskWrite:
+        return tr("Bytes written to storage per second.");
+    case GpuVideo:
+        return tr("Share of the GPU's video encoder and decoder the process is "
+                  "using.");
+    case Command:
+        return tr("The command the process was started with, arguments included.");
+    case ColumnCount:
+        break;
+    }
+    return {};
+}
+
 bool ProcessModel::columnHiddenByDefault(Column column)
 {
     return column >= User;
@@ -300,7 +358,16 @@ QVariant ProcessModel::headerData(int section, Qt::Orientation orientation,
     case Qt::DisplayRole:
         return columnTitle(column);
     case TotalRole:
+        if (column == Memory && m_memUsedBytes > 0) {
+            return tr("%1 GiB").arg(formatting::gib(m_memUsedBytes));
+        }
         return formatTotal(m_totals, column);
+    case Qt::ToolTipRole:
+        // Rich text is what makes Qt wrap a tooltip instead of drawing one
+        // long line.
+        return QStringLiteral("<qt>%1</qt>")
+            .arg(columnDescription(column).toHtmlEscaped().replace(
+                QLatin1Char('\n'), QLatin1String("<br>")));
     case Qt::TextAlignmentRole:
         return isLeftAligned(column) ? QVariant(Qt::AlignLeft | Qt::AlignVCenter)
                                      : QVariant(Qt::AlignRight | Qt::AlignVCenter);
@@ -845,6 +912,7 @@ void ProcessModel::setSnapshot(const ProcessSnapshot &snapshot)
         }
     }
     m_processCount = snapshot.processes.size();
+    m_memUsedBytes = snapshot.memUsedBytes;
 
     syncSection(AppsSection, apps);
     syncSection(ProcessesSection, processes);

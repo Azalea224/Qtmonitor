@@ -89,6 +89,7 @@ void Sampler::setServiceSamplingEnabled(bool enabled)
 ProcessSnapshot Sampler::sampleProcessesWithGpu()
 {
     ProcessSnapshot snapshot = m_processProvider.sample();
+    snapshot.memUsedBytes = m_lastMemUsedBytes;
 
     // Reflects the walk the GPU registry did during this tick's sample();
     // processes absent from the map keep the -1 that means "not measured".
@@ -128,7 +129,10 @@ QVector<BatterySnapshot> Sampler::sampleBatteries()
 void Sampler::tick()
 {
     emit cpuSampled(m_cpuProvider.sample());
-    emit memorySampled(m_memoryProvider.sample());
+    const MemorySnapshot memory = m_memoryProvider.sample();
+    // Kept for the process views, whose Memory heading states this reading.
+    m_lastMemUsedBytes = memory.memUsedBytes;
+    emit memorySampled(memory);
 
     // Must precede sampleProcesses(): one /proc walk feeds both the device
     // totals and the per-process shares.

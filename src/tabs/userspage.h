@@ -73,6 +73,7 @@ private:
     QVector<UserGroup> m_users;
     double m_totalCpu = 0.0;
     quint64 m_totalRss = 0;
+    quint64 m_memUsedBytes = 0; // ProcessSnapshot::memUsedBytes; 0 when unknown
     bool m_hasTotals = false;
 };
 

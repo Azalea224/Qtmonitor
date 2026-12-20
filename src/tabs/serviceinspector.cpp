@@ -2,7 +2,6 @@
 
 #include <QDateTime>
 #include <QDialogButtonBox>
-#include <QFontDatabase>
 #include <QGridLayout>
 #include <QLabel>
 #include <QLocale>
@@ -15,6 +14,7 @@
 #include "../providers/optionaltools.h"
 #include "../providers/serviceprovider.h"
 #include "../sampler.h"
+#include "../settings.h"
 #include "theming.h"
 
 namespace {
@@ -69,7 +69,7 @@ ServiceInspector::ServiceInspector(Sampler *sampler, const ServiceInfo &service,
     journalHeading->setFont(theming::headingFont(font()));
     m_journal->setReadOnly(true);
     m_journal->setLineWrapMode(QPlainTextEdit::NoWrap);
-    m_journal->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    m_journal->setFont(Settings::instance().fixedFont());
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     QPushButton *refresh = buttons->addButton(tr("Reload Log"), QDialogButtonBox::ActionRole);

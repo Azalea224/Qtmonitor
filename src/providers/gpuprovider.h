@@ -100,8 +100,9 @@ QVector<GpuDeviceInfo> devices(const QVector<GpuDeviceInfo> &drm,
 //
 // The DRM backend enumerates every card in sysfs order and measures the ones
 // with open drivers. nvtop, when installed, measures cards of every vendor
-// and is the primary source; it prints no PCI address, so its devices are
-// matched onto the DRM cards (see nvtop::matchDevices) and merged by that id.
+// and is the primary source. Its devices are matched onto the DRM cards (see
+// nvtop::matchDevices: by PCI address from nvtop 4 on, by name before that)
+// and merged by that id.
 class GpuRegistry
 {
 public:

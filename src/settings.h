@@ -1,9 +1,14 @@
 #pragma once
 
+#include <QFont>
 #include <QObject>
 #include <QPalette>
 #include <QString>
 #include <QVector>
+
+#include <optional>
+
+#include "hosttheme.h"
 
 // Every user-facing preference, stored in the "General" group of config::store().
 //
@@ -26,6 +31,13 @@ public:
         System, // whatever the platform theme reports
         Light,
         Dark,
+        // The desktop's Qt theme tool, its settings read by this app itself
+        // (hosttheme.h). Offered and honoured only inside the AppImage,
+        // which cannot load the tool's plugin; everywhere else the plugin
+        // is simply loaded, and these behave as System.
+        Qt5ct,
+        Qt6ct,
+        QtEngine,
     };
 
     static Settings &instance();
@@ -36,8 +48,23 @@ public:
     TemperatureUnit temperatureUnit() const { return m_temperatureUnit; }
     void setTemperatureUnit(TemperatureUnit unit);
 
+    // The stored choice, and the one in effect: a Qt5ct/Qt6ct/QtEngine
+    // choice made in the AppImage counts as System in a build that is not
+    // one. The two share a settings file, so the choice is kept, not reset.
     Theme theme() const { return m_theme; }
+    Theme effectiveTheme() const;
     void setTheme(Theme theme);
+
+    // The tool a theme choice reads its settings from, if it is one of those.
+    static std::optional<hosttheme::Source> hostSource(Theme theme);
+    static Theme themeOf(hosttheme::Source source);
+    // What applyTheme() last read for such a choice: nothing for the other
+    // choices, and nothing when the tool has no settings to read.
+    const std::optional<hosttheme::Theme> &hostTheme() const { return m_hostTheme; }
+
+    // The monospace font: the host theme's when one is in effect and names
+    // one, otherwise the desktop's.
+    QFont fixedFont() const;
 
     bool showKernelThreads() const { return m_showKernelThreads; }
     void setShowKernelThreads(bool show);
@@ -50,7 +77,10 @@ public:
     // Fusion's standardPalette() ignores the hint too — verified on Qt 6.11.
     // An explicit QPalette is the only override that works on every desktop,
     // which is also what the project's portability rules call for.
-    void applyTheme() const;
+    //
+    // A host theme choice also sets the application font and the icon
+    // theme, which every other choice hands back to the desktop.
+    void applyTheme();
 
     // Sensors are read in °C; this renders in whichever unit is configured.
     QString formatTemperature(double celsius) const;
@@ -74,6 +104,7 @@ signals:
     void pollIntervalChanged(int msec);
     void temperatureUnitChanged();
     void showKernelThreadsChanged(bool show);
+    void themeChanged();
 
 private:
     Settings();
@@ -84,6 +115,14 @@ private:
     // desktop-wide light/dark switch after an override is only picked up on
     // the next start.
     QPalette m_systemPalette;
+    // The same for the font and the icon theme, which only a host theme
+    // replaces. They are put back only if they were replaced, so that an
+    // app that never used a host theme keeps following the desktop's.
+    QFont m_systemFont;
+    QString m_systemIconTheme;
+    bool m_fontReplaced = false;
+    bool m_iconThemeReplaced = false;
+    std::optional<hosttheme::Theme> m_hostTheme;
 
     int m_pollIntervalMsec = 1000;
     TemperatureUnit m_temperatureUnit = TemperatureUnit::Celsius;

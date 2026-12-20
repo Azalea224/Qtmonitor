@@ -23,6 +23,14 @@ inline QString bytes(quint64 value)
         .arg(QLatin1String(units[unit]));
 }
 
+// The number of GiB to one decimal, without the unit: "12.7". System memory
+// is stated this way wherever it appears, so that the same reading is the
+// same text on every view.
+inline QString gib(quint64 value)
+{
+    return QString::number(static_cast<double>(value) / 1073741824.0, 'f', 1);
+}
+
 // Same ladder with a "/s" suffix. Takes a double because throughput is
 // derived from a delta over measured elapsed time, not a counter.
 inline QString byteRate(double valuePerSecond)

@@ -109,6 +109,7 @@ private slots:
     void processMovesIntoAnAppWhenIdentified();
     void sectionsKeepTheirOrderInBothSortOrders();
     void headerTotalsRespectUnknownValues();
+    void memoryHeadingIsTheSystemReading();
 };
 
 void TestProcessModel::groupsBySharedName()
@@ -424,6 +425,32 @@ void TestProcessModel::headerTotalsRespectUnknownValues()
     QCOMPARE(model.headerData(ProcessModel::Name, Qt::Horizontal, ProcessModel::TotalRole)
                  .toString(),
              QString());
+}
+
+void TestProcessModel::memoryHeadingIsTheSystemReading()
+{
+    // Two processes of 1 GiB resident each, most of it the same shared
+    // pages: their sum says 2 GiB while the system has 1.5 GiB in use. The
+    // heading states what the Performance view states, to the same decimal.
+    const quint64 gibibyte = 1073741824ull;
+    ProcessSnapshot shot =
+        snapshot({process(1, QStringLiteral("a"), 0.0, gibibyte),
+                  process(2, QStringLiteral("b"), 0.0, gibibyte)});
+    shot.memUsedBytes = gibibyte + gibibyte / 2;
+
+    ProcessModel model;
+    model.setSnapshot(shot);
+    QCOMPARE(model.totals().rssBytes, 2 * gibibyte);
+    QCOMPARE(model.headerData(ProcessModel::Memory, Qt::Horizontal, ProcessModel::TotalRole)
+                 .toString(),
+             QStringLiteral("1.5 GiB"));
+
+    // With no system reading the sum over the processes is all there is.
+    shot.memUsedBytes = 0;
+    model.setSnapshot(shot);
+    QCOMPARE(model.headerData(ProcessModel::Memory, Qt::Horizontal, ProcessModel::TotalRole)
+                 .toString(),
+             QStringLiteral("2.0 GiB"));
 }
 
 QTEST_MAIN(TestProcessModel)

@@ -30,6 +30,7 @@
 #include "providers/memoryprovider.h"
 #include "providers/networkprovider.h"
 #include "providers/nvtopgpuprovider.h"
+#include "providers/processname.h"
 #include "providers/processdetails.h"
 #include "providers/servicedata.h"
 #include "tabs/coregrid.h"
@@ -232,6 +233,12 @@ private slots:
     void nvtopLeavesUnseenCardsUnmatched();
     void nvtopUnknownVendorCannotTakeAConfirmedCard();
     void nvtopSurvivesCommandLineAsLastField();
+    void nvtopParsesFormatVersion1();
+    void nvtopRejectsUnknownFormatVersion();
+    void nvtopSplitsRecordSequence();
+    void nvtopMatchesByPciAddress();
+    void processNameCompletesWhatTheKernelCut_data();
+    void processNameCompletesWhatTheKernelCut();
     void gpuOverlayPrefersPrimaryFieldByField();
     void gpuMergedDevicesKeepDrmOrder();
 
@@ -1293,6 +1300,229 @@ void TestProviders::nvtopSurvivesCommandLineAsLastField()
     QVector<nvtop::Device> devices;
     QVERIFY(nvtop::parse(json, devices));
     QCOMPARE(devices.first().processes.value(7).graphicsPercent, 3.0);
+}
+
+void TestProviders::nvtopParsesFormatVersion1()
+{
+    // nvtop 4: an object around the device array, plain numbers in SI base
+    // units, and no key at all for what was not measured.
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(readFixture(QStringLiteral("nvtop-snapshot-v4.json")), devices));
+    QCOMPARE(devices.size(), 2);
+
+    const nvtop::Device &nvidia = devices.at(0);
+    QCOMPARE(nvidia.name, QStringLiteral("NVIDIA GeForce RTX 3090 Ti"));
+    QCOMPARE(nvidia.pci, QStringLiteral("0000:01:00.0"));
+    QVERIFY(nvidia.snapshot.id.isEmpty());
+    QCOMPARE(nvidia.snapshot.busyPercent, 62.0);
+    QCOMPARE(nvidia.snapshot.videoPercent, 7.0);
+    QCOMPARE(nvidia.snapshot.memTotalBytes, quint64(25757220864ull));
+    QCOMPARE(nvidia.snapshot.memUsedBytes, quint64(2311716864ull));
+    QCOMPARE(nvidia.snapshot.temperatureC, 43.0);  // 316150 mK
+    QCOMPARE(nvidia.snapshot.powerWatts, 74.25);   // 74250 mW
+    QCOMPARE(nvidia.snapshot.clockMhz, 1155.0);    // 1155000000 Hz
+    QCOMPARE(nvidia.snapshot.fanPercent, 52.0);
+
+    // Pids are numbers here, where nvtop 3 printed strings.
+    QCOMPARE(nvidia.processes.size(), 3);
+    QCOMPARE(nvidia.processes.value(1350).graphicsPercent, 0.0);
+    QCOMPARE(nvidia.processes.value(4242).graphicsPercent, 35.0);
+    QCOMPARE(nvidia.processes.value(4242).videoPercent, 7.0);
+    QCOMPARE(nvidia.processes.value(4242).memoryBytes, qint64(316248064));
+    // Absent keys are unknown, not zero.
+    QCOMPARE(nvidia.processes.value(5000).graphicsPercent, -1.0);
+    QCOMPARE(nvidia.processes.value(5000).videoPercent, -1.0);
+    QCOMPARE(nvidia.processes.value(5000).memoryBytes, qint64(1048576));
+
+    const nvtop::Device &amd = devices.at(1);
+    QCOMPARE(amd.pci, QStringLiteral("0000:0e:00.0")); // lower-cased, as sysfs has it
+    QCOMPARE(amd.snapshot.busyPercent, 0.0);
+    QCOMPARE(amd.snapshot.temperatureC, 41.0);
+    QCOMPARE(amd.snapshot.clockMhz, 600.0);
+    QCOMPARE(amd.snapshot.powerWatts, -1.0);
+    QCOMPARE(amd.snapshot.fanPercent, -1.0);
+    // One engine does both, so nvtop prints one "encode_decode".
+    QCOMPARE(amd.snapshot.videoPercent, 12.0);
+    QCOMPARE(amd.processes.value(1350).videoPercent, 3.0);
+}
+
+void TestProviders::nvtopRejectsUnknownFormatVersion()
+{
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse("{\"nvtop_snapshot_format_version\": 1, \"devices\": []}", devices));
+    QVERIFY(devices.isEmpty());
+    // A later version may have changed what a value means.
+    QVERIFY(!nvtop::parse("{\"nvtop_snapshot_format_version\": 2, \"devices\": []}", devices));
+    QVERIFY(!nvtop::parse("{\"devices\": []}", devices));
+    QVERIFY(!nvtop::parse("{\"nvtop_snapshot_format_version\": 1}", devices));
+}
+
+void TestProviders::nvtopSplitsRecordSequence()
+{
+    // The bytes `nvtop -l` writes from version 4 on: a record separator
+    // either side of every snapshot, so a pair of them between two.
+    const QByteArray record = readFixture(QStringLiteral("nvtop-snapshot-v4.json"));
+    QVERIFY(record.endsWith("\n}\n"));
+    const QByteArray half = record.left(record.size() / 2);
+
+    QByteArray buffer = "\x1e" + record + "\x1e\x1e" + record + "\x1e\x1e" + half;
+    QVector<QByteArray> documents = nvtop::takeDocuments(buffer);
+    QCOMPARE(documents.size(), 2);
+    QVector<nvtop::Device> devices;
+    QVERIFY(nvtop::parse(documents.at(1), devices));
+    QCOMPARE(devices.size(), 2);
+    // The partial third record waits for the rest of its bytes.
+    QCOMPARE(buffer, QByteArray("\x1e") + half);
+    QVERIFY(nvtop::takeDocuments(buffer).isEmpty());
+
+    buffer += record.mid(half.size());
+    buffer += '\x1e';
+    documents = nvtop::takeDocuments(buffer);
+    QCOMPARE(documents.size(), 1);
+    QVERIFY(nvtop::parse(documents.first(), devices));
+    QCOMPARE(devices.first().snapshot.busyPercent, 62.0);
+    // What is left is only the separator that closed it.
+    QVERIFY(nvtop::takeDocuments(buffer).isEmpty());
+    QCOMPARE(buffer, QByteArray("\x1e"));
+
+    // RFC 7464 proper ends a record with its line feed alone. Such a record
+    // is taken as soon as it is whole, not a refresh period later.
+    buffer = "\x1e" + record;
+    QCOMPARE(nvtop::takeDocuments(buffer).size(), 1);
+    QVERIFY(buffer.isEmpty());
+
+    // Whatever precedes the first separator belongs to no record.
+    buffer = "noise\n\x1e" + record + "\x1e";
+    QCOMPARE(nvtop::takeDocuments(buffer).size(), 1);
+}
+
+void TestProviders::nvtopMatchesByPciAddress()
+{
+    const QString name = QStringLiteral("NVIDIA GeForce RTX 4090");
+    const QVector<GpuDeviceInfo> twins = {
+        drmCard(QStringLiteral("0000:01:00.0"), QStringLiteral("nvidia"),
+                QStringLiteral("AD102 [GeForce RTX 4090]")),
+        drmCard(QStringLiteral("0000:02:00.0"), QStringLiteral("nvidia"),
+                QStringLiteral("AD102 [GeForce RTX 4090]")),
+    };
+    // nvtop lists the second card first. By name the two are
+    // indistinguishable and would be paired in listing order; the address
+    // settles it.
+    QCOMPARE(nvtop::matchDevices({name, name}, twins,
+                                 {QStringLiteral("0000:02:00.0"), QStringLiteral("0000:01:00.0")}),
+             (QVector<QString>{QStringLiteral("0000:02:00.0"),
+                               QStringLiteral("0000:01:00.0")}));
+
+    // One device with an address, one without: the address is honoured
+    // first, so the other cannot take that card by name.
+    QCOMPARE(nvtop::matchDevices({name, name}, twins, {QString(), QStringLiteral("0000:01:00.0")}),
+             (QVector<QString>{QStringLiteral("0000:02:00.0"),
+                               QStringLiteral("0000:01:00.0")}));
+
+    // A card the DRM backend does not list keeps its own address as its id,
+    // and is not glued onto another vendor's card.
+    const QVector<GpuDeviceInfo> amdOnly = {
+        drmCard(QStringLiteral("0000:0e:00.0"), QStringLiteral("amdgpu"),
+                QStringLiteral("Raphael")),
+    };
+    QCOMPARE(nvtop::matchDevices({QStringLiteral("NVIDIA GeForce RTX 3090 Ti")}, amdOnly,
+                                 {QStringLiteral("0000:01:00.0")}),
+             (QVector<QString>{QStringLiteral("0000:01:00.0")}));
+}
+
+// ------------------------------------------------------------ process names
+
+void TestProviders::processNameCompletesWhatTheKernelCut_data()
+{
+    QTest::addColumn<QByteArray>("comm");
+    QTest::addColumn<QByteArray>("cmdline");
+    QTest::addColumn<QString>("exe");
+    QTest::addColumn<QString>("expected");
+
+    const auto args = [](std::initializer_list<const char *> list) {
+        QByteArray cmdline;
+        for (const char *argument : list) {
+            cmdline += argument;
+            cmdline += '\0';
+        }
+        return cmdline;
+    };
+
+    QTest::newRow("from the exe")
+        << QByteArray("fossilize_repla") << args({"fossilize_replay", "--shm-fd", "12"})
+        << QStringLiteral("/usr/bin/fossilize_replay") << QStringLiteral("fossilize_replay");
+    // Another user's process: no exe to read, and a name with spaces.
+    QTest::newRow("from argv[0], with spaces")
+        << QByteArray("Plex Media Serv") << args({"/usr/lib/plexmediaserver/Plex Media Server"})
+        << QString() << QStringLiteral("Plex Media Server");
+    QTest::newRow("from argv[0], more arguments after it")
+        << QByteArray("Plex Tuner Serv")
+        << args({"/usr/lib/plexmediaserver/Plex Tuner Service", "/usr/lib/plexmediaserver/Resources"})
+        << QString() << QStringLiteral("Plex Tuner Service");
+    // A rewritten title is one line, and only its first word is the name.
+    QTest::newRow("title in place of the arguments")
+        << QByteArray("systemd-userwor") << args({"systemd-userwork: waiting..."})
+        << QString() << QStringLiteral("systemd-userwork");
+    QTest::newRow("arguments joined into one line")
+        << QByteArray("chromium-browse")
+        << QByteArray("/usr/lib/chromium/chromium-browser --type=renderer --dir=/tmp/x")
+        << QString() << QStringLiteral("chromium-browser");
+    QTest::newRow("exe replaced on disk")
+        << QByteArray("xdg-desktop-por") << args({"/usr/lib/xdg-desktop-portal"})
+        << QStringLiteral("/usr/lib/xdg-desktop-portal (deleted)")
+        << QStringLiteral("xdg-desktop-portal");
+    // The kernel names a script after its file; argv[0] is the interpreter.
+    QTest::newRow("script behind an interpreter")
+        << QByteArray("a-long-script-n") << args({"/bin/sh", "-e", "/opt/tools/a-long-script-name.sh"})
+        << QStringLiteral("/usr/bin/dash") << QStringLiteral("a-long-script-name.sh");
+    QTest::newRow("Windows path under Wine")
+        << QByteArray("LongGameName-Wi")
+        << args({"C:\\Program Files\\Game\\LongGameName-Win64-Shipping.exe"})
+        << QStringLiteral("/usr/bin/wine64-preloader")
+        << QStringLiteral("LongGameName-Win64-Shipping.exe");
+
+    // Android cuts differently, and Waydroid's processes are in /proc too.
+    QTest::newRow("Android app, the end of the package name")
+        << QByteArray("gle.android.gms") << args({"com.google.android.gms", "", ""})
+        << QString() << QStringLiteral("com.google.android.gms");
+    QTest::newRow("Android app, with a process suffix")
+        << QByteArray("chbox:googleapp")
+        << args({"com.google.android.googlequicksearchbox:googleapp"})
+        << QStringLiteral("/system/bin/app_process64")
+        << QStringLiteral("com.google.android.googlequicksearchbox:googleapp");
+    QTest::newRow("Android HAL, the middle of the file name")
+        << QByteArray("allocator@4.0-s")
+        << args({"/vendor/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm"})
+        << QString()
+        << QStringLiteral("android.hardware.graphics.allocator@4.0-service.minigbm");
+
+    // Names that must be left alone.
+    QTest::newRow("exactly 15 bytes, nothing cut")
+        << QByteArray("systemd-userdbd") << args({"/usr/lib/systemd/systemd-userdbd"})
+        << QString() << QStringLiteral("systemd-userdbd");
+    // The whole name is there to read, so a longer argument continues nothing.
+    QTest::newRow("exactly 15 bytes, and an argument that starts the same")
+        << QByteArray("fifteen-letters")
+        << args({"/usr/bin/fifteen-letters", "/etc/fifteen-letters.conf"})
+        << QStringLiteral("/usr/bin/fifteen-letters") << QStringLiteral("fifteen-letters");
+    QTest::newRow("a name the process gave itself")
+        << QByteArray("Isolated Web Co") << args({"/usr/lib/firefox/firefox", "-contentproc"})
+        << QStringLiteral("/usr/lib/firefox/firefox") << QStringLiteral("Isolated Web Co");
+    QTest::newRow("a short name is never extended")
+        << QByteArray("bash") << args({"/usr/bin/bash-with-a-long-suffix"})
+        << QStringLiteral("/usr/bin/bash-with-a-long-suffix") << QStringLiteral("bash");
+    QTest::newRow("kernel thread, nothing to read")
+        << QByteArray("kworker/R-netns") << QByteArray() << QString()
+        << QStringLiteral("kworker/R-netns");
+}
+
+void TestProviders::processNameCompletesWhatTheKernelCut()
+{
+    QFETCH(QByteArray, comm);
+    QFETCH(QByteArray, cmdline);
+    QFETCH(QString, exe);
+    QFETCH(QString, expected);
+    QCOMPARE(processname::full(comm, processname::candidates(cmdline, exe)), expected);
 }
 
 void TestProviders::gpuOverlayPrefersPrimaryFieldByField()

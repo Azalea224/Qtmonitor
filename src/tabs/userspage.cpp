@@ -111,7 +111,10 @@ QVariant UsersModel::headerData(int section, Qt::Orientation orientation, int ro
             return QStringLiteral("%1%").arg(m_totalCpu, 0, 'f', 1);
         }
         if (section == Memory) {
-            return formatting::bytes(m_totalRss);
+            // The system's memory in use, as on the Apps and Performance
+            // views; the sum of resident sizes only when that is unknown.
+            return m_memUsedBytes > 0 ? tr("%1 GiB").arg(formatting::gib(m_memUsedBytes))
+                                      : formatting::bytes(m_totalRss);
         }
         return {};
     }
@@ -327,6 +330,7 @@ void UsersModel::update(const ProcessSnapshot &snapshot,
 
     m_totalCpu = 0.0;
     m_totalRss = 0;
+    m_memUsedBytes = snapshot.memUsedBytes;
     for (int row = 0; row < m_users.size(); ++row) {
         UserGroup &user = m_users[row];
         QVector<ProcessInfo> incoming = grouped.value(user.uid);

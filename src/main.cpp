@@ -1,13 +1,12 @@
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QDir>
-#include <QFileInfo>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QTranslator>
 
 #include "config.h"
+#include "hosttheme.h"
 #include "mainwindow.h"
 #include "settings.h"
 
@@ -21,25 +20,23 @@ namespace {
 // preference. Asking for the portal theme instead keeps that preference, the
 // accent colour and the portal's file dialogs.
 //
+// What the desktop asked for is kept, though: when it is qt5ct, qt6ct or
+// qtengine, Settings reads that tool's files itself and applies its colours,
+// fonts and icons on top of the portal theme (hosttheme.h).
+//
 // Outside the AppImage nothing changes: the Arch package uses the
 // system Qt and loads whatever theme is set. Must run before QApplication.
 void preferBundledPlatformTheme()
 {
-    if (qEnvironmentVariableIsEmpty("APPIMAGE")) {
+    if (!hosttheme::inAppImage()) {
         return;
     }
     // The keys the bundled plugin answers to.
     static const QStringList bundled = {QStringLiteral("xdgdesktopportal"),
                                         QStringLiteral("flatpak"), QStringLiteral("snap")};
     const QString requested = qEnvironmentVariable("QT_QPA_PLATFORMTHEME");
+    hosttheme::setRequestedPlatformTheme(requested);
     if (bundled.contains(requested)) {
-        return;
-    }
-    // usr/bin/qtmonitor → usr/plugins, as usr/bin/qt.conf says.
-    const QString exe = QFileInfo(QStringLiteral("/proc/self/exe")).symLinkTarget();
-    const QString plugin = QFileInfo(exe).dir().filePath(
-        QStringLiteral("../plugins/platformthemes/libqxdgdesktopportal.so"));
-    if (!QFileInfo::exists(plugin)) {
         return;
     }
     qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");

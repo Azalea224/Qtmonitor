@@ -28,10 +28,6 @@ namespace {
 
 constexpr int kSidebarWidth = 300;
 
-QString gib(quint64 bytes)
-{
-    return QString::number(bytes / 1073741824.0, 'f', 1);
-}
 
 } // namespace
 
@@ -292,12 +288,13 @@ void PerformancePage::onMemorySample(const MemorySnapshot &snapshot)
         : 0.0;
     m_memRow->pushValue(usedPercent);
     m_memRow->setLines(tr("%1 / %2 GiB (%3%)")
-                           .arg(gib(snapshot.memUsedBytes), gib(snapshot.memTotalBytes),
+                           .arg(formatting::gib(snapshot.memUsedBytes),
+                                formatting::gib(snapshot.memTotalBytes),
                                 QString::number(usedPercent, 'f', 0)),
                        snapshot.swapTotalBytes > 0
                            ? tr("Swap %1 / %2 GiB")
-                                 .arg(gib(snapshot.swapUsedBytes),
-                                      gib(snapshot.swapTotalBytes))
+                                 .arg(formatting::gib(snapshot.swapUsedBytes),
+                                      formatting::gib(snapshot.swapTotalBytes))
                            : tr("No swap"));
 }
 

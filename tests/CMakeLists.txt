@@ -15,6 +15,7 @@ qt_add_executable(tst_providers
     ../src/desktopfile.cpp
     ../src/providers/appidentity.cpp
     ../src/providers/processdetails.cpp
+    ../src/providers/processname.cpp
     ../src/providers/servicedata.cpp
     ../src/providers/batteryprovider.cpp
     ../src/providers/cpuprovider.cpp
@@ -95,6 +96,31 @@ target_link_libraries(tst_servicemodel PRIVATE
 add_test(NAME servicemodel COMMAND tst_servicemodel)
 
 set_tests_properties(servicemodel PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
+
+# The AppImage's reader for qt5ct, qt6ct and qtengine settings, against
+# files written into a temporary directory. It returns QPalette and QFont,
+# hence Qt6::Gui and a QGuiApplication.
+qt_add_executable(tst_hosttheme
+    tst_hosttheme.cpp
+    ../src/hosttheme.cpp
+)
+
+target_include_directories(tst_hosttheme PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(tst_hosttheme PRIVATE
+    Qt6::Gui
+    Qt6::Test
+)
+
+target_compile_definitions(tst_hosttheme PRIVATE
+    QTMONITOR_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+)
+
+add_test(NAME hosttheme COMMAND tst_hosttheme)
+
+set_tests_properties(hosttheme PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )
 

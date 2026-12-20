@@ -37,6 +37,12 @@ constexpr int kMaxLoopFailures = 3;
 // A one-shot run that has not finished by now is killed.
 constexpr qint64 kSnapshotTimeoutMsec = 5000;
 
+// The "nvtop_snapshot_format_version" this code reads, nvtop 4's first.
+constexpr int kFormatVersion = 1;
+
+// RFC 7464's record separator, which nvtop 4 puts around each loop record.
+constexpr char kRecordSeparator = '\x1e';
+
 enum class Vendor { Unknown, Nvidia, Amd, Intel };
 
 Vendor vendorFromDriver(const QString &driver)
@@ -147,6 +153,53 @@ double maxMeasured(double a, double b)
     return qMax(a, b);
 }
 
+// nvtop 4 prints the SI base unit of everything; the snapshot holds what the
+// pages show. An unmeasured value stays the -1 it is.
+double scaled(double value, double factor)
+{
+    return value < 0.0 ? value : value * factor;
+}
+
+// Millikelvin, as nvtop 4 prints temperatures.
+double celsiusFromMillikelvin(double value)
+{
+    return value < 0.0 ? value : value / 1000.0 - 273.15;
+}
+
+// "0000:01:00.0", lower-cased: the form sysfs uses for a DRM card's id.
+// Anything else nvtop might put in "pci" is not an address to match on.
+QString pciAddress(const QJsonValue &value)
+{
+    static const QRegularExpression pattern(
+        QStringLiteral("^[0-9a-f]{4,}:[0-9a-f]{2}:[0-9a-f]{2}\\.[0-7]$"));
+    const QString text = value.toString().trimmed().toLower();
+    return pattern.match(text).hasMatch() ? text : QString();
+}
+
+// The video figure of a device or a process: the busier of the encoder and
+// the decoder, or the one "encode_decode" nvtop 4 prints in their place for
+// hardware where the two share an engine.
+double videoPercent(const QJsonObject &object)
+{
+    const double shared = parseValue(object.value(QLatin1String("encode_decode")));
+    if (shared >= 0.0) {
+        return shared;
+    }
+    return maxMeasured(parseValue(object.value(QLatin1String("encode"))),
+                       parseValue(object.value(QLatin1String("decode"))));
+}
+
+// A pid is a string up to nvtop 3 and a number from nvtop 4.
+int parsePid(const QJsonValue &value)
+{
+    if (value.isDouble()) {
+        return value.toInt(-1);
+    }
+    bool ok = false;
+    const int pid = value.toString().toInt(&ok);
+    return ok ? pid : -1;
+}
+
 // Command lines are the one field carrying arbitrary text, and nothing here
 // uses them. Blanking their values before parsing means one process with a
 // quote or control character in its argv cannot invalidate the whole
@@ -180,44 +233,66 @@ bool parse(const QByteArray &json, QVector<Device> &out)
     QJsonParseError error;
     const QJsonDocument document =
         QJsonDocument::fromJson(withoutCommandLines(json), &error);
-    if (error.error != QJsonParseError::NoError || !document.isArray()) {
+    if (error.error != QJsonParseError::NoError) {
         return false;
     }
 
-    const QJsonArray devices = document.array();
-    for (const QJsonValue &entry : devices) {
+    // Two formats. Up to nvtop 3 the document is an array of devices whose
+    // values are strings carrying their unit. nvtop 4 wraps the array in an
+    // object that names its format version, and prints plain numbers in SI
+    // base units. A version this code has not seen means the values may have
+    // changed meaning, so it is refused rather than misread.
+    QJsonArray devices;
+    bool baseUnits = false;
+    if (document.isArray()) {
+        devices = document.array();
+    } else {
+        const QJsonObject root = document.object();
+        const QJsonValue list = root.value(QLatin1String("devices"));
+        if (root.value(QLatin1String("nvtop_snapshot_format_version")).toInt() != kFormatVersion
+            || !list.isArray()) {
+            return false;
+        }
+        devices = list.toArray();
+        baseUnits = true;
+    }
+
+    for (const QJsonValue &entry : std::as_const(devices)) {
         if (!entry.isObject()) {
+            out.clear();
             return false;
         }
         const QJsonObject object = entry.toObject();
 
         Device device;
         device.name = object.value(QLatin1String("device_name")).toString().trimmed();
+        device.pci = pciAddress(object.value(QLatin1String("pci")));
         GpuSnapshot &snapshot = device.snapshot;
         snapshot.busyPercent = parseValue(object.value(QLatin1String("gpu_util")));
-        snapshot.videoPercent =
-            maxMeasured(parseValue(object.value(QLatin1String("encode"))),
-                        parseValue(object.value(QLatin1String("decode"))));
+        snapshot.videoPercent = videoPercent(object);
         snapshot.memTotalBytes = parseBytes(object.value(QLatin1String("mem_total")));
         snapshot.memUsedBytes = parseBytes(object.value(QLatin1String("mem_used")));
         snapshot.temperatureC = parseValue(object.value(QLatin1String("temp")));
         snapshot.powerWatts = parseValue(object.value(QLatin1String("power_draw")));
         snapshot.clockMhz = parseValue(object.value(QLatin1String("gpu_clock")));
+        // A percentage in both formats; nvtop 4 prints RPM under its own key.
         snapshot.fanPercent = parseValue(object.value(QLatin1String("fan_speed")));
+        if (baseUnits) {
+            snapshot.temperatureC = celsiusFromMillikelvin(snapshot.temperatureC);
+            snapshot.powerWatts = scaled(snapshot.powerWatts, 1e-3); // milliwatts
+            snapshot.clockMhz = scaled(snapshot.clockMhz, 1e-6);     // hertz
+        }
 
         const QJsonArray processes = object.value(QLatin1String("processes")).toArray();
         for (const QJsonValue &processValue : processes) {
             const QJsonObject process = processValue.toObject();
-            bool pidOk = false;
-            const int pid = process.value(QLatin1String("pid")).toString().toInt(&pidOk);
-            if (!pidOk || pid <= 0) {
+            const int pid = parsePid(process.value(QLatin1String("pid")));
+            if (pid <= 0) {
                 continue;
             }
             GpuProcessUsage usage;
             usage.graphicsPercent = parseValue(process.value(QLatin1String("gpu_usage")));
-            usage.videoPercent =
-                maxMeasured(parseValue(process.value(QLatin1String("encode"))),
-                            parseValue(process.value(QLatin1String("decode"))));
+            usage.videoPercent = videoPercent(process);
             const double memory = parseValue(process.value(QLatin1String("gpu_mem_bytes_alloc")));
             usage.memoryBytes = memory < 0.0 ? -1 : qint64(memory);
             device.processes.insert(pid, usage);
@@ -251,10 +326,29 @@ QHash<int, GpuProcessUsage> mergeProcesses(const QVector<Device> &devices, int d
 }
 
 QVector<QString> matchDevices(const QVector<QString> &nvtopNames,
-                              const QVector<GpuDeviceInfo> &drmDevices)
+                              const QVector<GpuDeviceInfo> &drmDevices,
+                              const QVector<QString> &pciAddresses)
 {
     QVector<QString> result(nvtopNames.size());
     QVector<bool> taken(drmDevices.size(), false);
+
+    // A device that came with its PCI address needs no guessing: that
+    // address is the DRM card's id, or the id of a card only nvtop sees.
+    // Settled before the name passes so no other device can take its card.
+    for (int i = 0; i < nvtopNames.size() && i < pciAddresses.size(); ++i) {
+        const QString &address = pciAddresses.at(i);
+        if (address.isEmpty() || result.contains(address)) {
+            continue;
+        }
+        result[i] = address;
+        for (int j = 0; j < drmDevices.size(); ++j) {
+            if (drmDevices.at(j).id.compare(address, Qt::CaseInsensitive) == 0) {
+                result[i] = drmDevices.at(j).id;
+                taken[j] = true;
+                break;
+            }
+        }
+    }
 
     // Two passes. The first pairs only devices whose vendor is known on both
     // sides and agrees; the second lets the leftovers — a name with no
@@ -304,27 +398,64 @@ QVector<QString> matchDevices(const QVector<QString> &nvtopNames,
 QVector<QByteArray> takeDocuments(QByteArray &buffer)
 {
     QVector<QByteArray> documents;
-    for (;;) {
-        int start = -1;
-        if (buffer.startsWith("[\n")) {
-            start = 0;
-        } else {
-            const int found = buffer.indexOf("\n[\n");
-            start = found < 0 ? -1 : found + 1;
+
+    const int firstSeparator = buffer.indexOf(kRecordSeparator);
+    if (firstSeparator >= 0) {
+        // nvtop 4: every record sits between two separators, so two records
+        // in a row have a pair of them between. Bytes ahead of the first
+        // separator belong to no record.
+        buffer.remove(0, firstSeparator);
+        for (;;) {
+            int start = 0;
+            while (start < buffer.size() && buffer.at(start) == kRecordSeparator) {
+                ++start;
+            }
+            int end = buffer.indexOf(kRecordSeparator, start);
+            if (end < 0 && buffer.endsWith("\n}\n")) {
+                // RFC 7464 itself has no closing separator, only a line
+                // feed. The object's own closing brace is the one brace at
+                // the start of a line, so a record ending there is whole
+                // and need not wait a full period for the next one.
+                end = buffer.size();
+            }
+            if (end < 0) {
+                buffer.remove(0, start - 1); // one separator, then the partial record
+                break;
+            }
+            const QByteArray record = buffer.mid(start, end - start).trimmed();
+            if (!record.isEmpty()) {
+                documents.append(record);
+            }
+            // The closing separator stays, as the opening one of what follows.
+            buffer.remove(0, end);
+            if (buffer.isEmpty()) {
+                break;
+            }
         }
-        if (start < 0) {
-            break;
+    } else {
+        // Up to nvtop 3: bare arrays one after another.
+        for (;;) {
+            int start = -1;
+            if (buffer.startsWith("[\n")) {
+                start = 0;
+            } else {
+                const int found = buffer.indexOf("\n[\n");
+                start = found < 0 ? -1 : found + 1;
+            }
+            if (start < 0) {
+                break;
+            }
+            const int close = buffer.indexOf("\n]\n", start);
+            if (close < 0) {
+                buffer.remove(0, start); // keep the partial array
+                break;
+            }
+            const int end = close + 3;
+            documents.append(buffer.mid(start, end - start));
+            buffer.remove(0, end);
         }
-        const int close = buffer.indexOf("\n]\n", start);
-        if (close < 0) {
-            buffer.remove(0, start); // keep the partial array
-            break;
-        }
-        const int end = close + 3;
-        documents.append(buffer.mid(start, end - start));
-        buffer.remove(0, end);
     }
-    // Garbage with no array opening in sight would otherwise grow forever.
+    // Garbage with no record in sight would otherwise grow forever.
     if (buffer.size() > 4 * 1024 * 1024) {
         buffer.clear();
     }
@@ -436,6 +567,7 @@ void NvtopGpuProvider::applyDocument(const QVector<nvtop::Device> &devices)
         // every other backend; hotplugged GPUs need a restart.
         for (const nvtop::Device &device : devices) {
             m_names.append(device.name);
+            m_pciAddresses.append(device.pci);
             m_memTotals.append(device.snapshot.memTotalBytes);
         }
     }
@@ -452,7 +584,8 @@ void NvtopGpuProvider::applyDocument(const QVector<nvtop::Device> &devices)
 
 void NvtopGpuProvider::matchTo(const QVector<GpuDeviceInfo> &drmDevices)
 {
-    const QVector<QString> matched = nvtop::matchDevices(m_names, drmDevices);
+    const QVector<QString> matched =
+        nvtop::matchDevices(m_names, drmDevices, m_pciAddresses);
     m_ids.clear();
     m_devices.clear();
 

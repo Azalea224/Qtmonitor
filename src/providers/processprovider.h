@@ -9,7 +9,9 @@
 struct ProcessInfo {
     int pid = 0;
     int ppid = 0;
-    QString name;    // comm, without the surrounding parens
+    // comm, without the surrounding parens, completed past the kernel's 15
+    // bytes where the exe or the arguments continue it (processname.h).
+    QString name;
     QString command; // full cmdline, empty for kernel threads
     QString user;    // resolved from the owning uid
     uint uid = 0;
@@ -60,6 +62,13 @@ class DesktopIndex;
 struct ProcessSnapshot {
     QVector<ProcessInfo> processes; // ascending by pid
     int kernelThreadCount = 0;
+    // Memory in use system-wide (MemTotal - MemAvailable) as of this tick:
+    // the figure the Performance view shows, filled in by the sampler from
+    // the same reading. The process views put it in their Memory heading,
+    // because no sum over processes can equal it: resident sizes count every
+    // shared page once per process, and leave out what the kernel holds.
+    // 0 when unknown.
+    quint64 memUsedBytes = 0;
 };
 
 // Abstract process table source.
@@ -91,8 +100,10 @@ private:
         quint64 startTicks = 0; // guards against PID reuse
     };
 
-    // cmdline and owner never change over a process's life, so they are read
-    // once and reused. Keyed by pid, validated by startTicks.
+    // Read once and reused; keyed by pid, validated by startTicks. The owner
+    // is fixed for our purposes, and the cmdline read here only has to say
+    // whether there is one (a kernel thread has none): the one shown comes
+    // from CachedIdentity, which follows an exec.
     struct CachedStatics {
         QString command;
         QString user;
@@ -101,13 +112,17 @@ private:
         quint64 startTicks = 0;
     };
 
-    // exe and cgroup can both change just after a process starts: a fork
-    // execs its real program, and a launcher moves the new process into its
-    // app scope. So they are re-read for a process's first few samples
-    // before being trusted for its lifetime.
+    // exe, arguments and cgroup can all change just after a process starts:
+    // a fork execs its real program, and a launcher moves the new process
+    // into its app scope. So they are re-read for a process's first few
+    // samples before being trusted for its lifetime.
     struct CachedIdentity {
         QString exe;
         QString cgroupUnit;
+        // The command line as of the same read, and what it and the exe
+        // offer as the process's full name (see processname.h).
+        QString command;
+        QVector<QByteArray> nameCandidates;
         quint64 startTicks = 0;
         int reads = 0;
     };

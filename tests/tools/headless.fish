@@ -8,6 +8,12 @@
 #   headless.fish shot <file.png>       a screenshot of it
 #   headless.fish click <x> <y>         a left click, in the output's pixels
 #   headless.fish scroll <x> <y> <n>    n wheel steps down (negative: up)
+#   headless.fish seq <step...>         several steps by one pointer: move <x>
+#                                       <y>, left, right, wait <msec>. For a
+#                                       context menu or a tooltip, which last
+#                                       only while the pointer does: run it
+#                                       in the background with a trailing
+#                                       wait and take the shot meanwhile.
 #   headless.fish env                   the WAYLAND_DISPLAY and SWAYSOCK to use
 #   headless.fish stop                  end it, and whatever runs in it
 #
@@ -90,6 +96,10 @@ switch "$argv[1]"
         set -l display (__display); or __die "not started"
         test (count $argv) -eq 4; or __die "scroll <x> <y> <steps>"
         env WAYLAND_DISPLAY=$display $state/vpc scroll $argv[2] $argv[3] $argv[4]
+    case seq
+        set -l display (__display); or __die "not started"
+        test (count $argv) -ge 2; or __die "seq <step...>"
+        env WAYLAND_DISPLAY=$display $state/vpc seq $argv[2..]
     case env
         set -l display (__display); or __die "not started"
         echo "WAYLAND_DISPLAY=$display"
@@ -99,5 +109,5 @@ switch "$argv[1]"
         rm -rf $state
         echo stopped
     case '*'
-        __die "start | run <command...> | shot <file.png> | click <x> <y> | scroll <x> <y> <steps> | env | stop"
+        __die "start | run <command...> | shot <file.png> | click <x> <y> | scroll <x> <y> <steps> | seq <step...> | env | stop"
 end

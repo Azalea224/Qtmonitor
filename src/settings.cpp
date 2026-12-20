@@ -1,6 +1,8 @@
 #include "settings.h"
 
 #include <QApplication>
+#include <QFontDatabase>
+#include <QIcon>
 #include <QPalette>
 #include <QStyleHints>
 
@@ -69,6 +71,8 @@ QPalette buildPalette(bool dark)
 
 Settings::Settings()
     : m_systemPalette(QApplication::palette())
+    , m_systemFont(QApplication::font())
+    , m_systemIconTheme(QIcon::themeName())
 {
     const QSettings &group = config::store();
     m_pollIntervalMsec = std::clamp(group.value(key("pollIntervalMsec"), 1000).toInt(),
@@ -77,13 +81,26 @@ Settings::Settings()
         ? TemperatureUnit::Fahrenheit
         : TemperatureUnit::Celsius;
 
-    const QString theme = group.value(key("theme")).toString();
+    const QVariant storedTheme = group.value(key("theme"));
+    const QString theme = storedTheme.toString();
     if (theme == QLatin1String("light")) {
         m_theme = Theme::Light;
     } else if (theme == QLatin1String("dark")) {
         m_theme = Theme::Dark;
+    } else if (const std::optional<hosttheme::Source> source = hosttheme::sourceFromKey(theme)) {
+        m_theme = themeOf(*source);
     } else {
         m_theme = Theme::System;
+    }
+    // Never chosen, inside the AppImage: start from the tool the desktop
+    // names in QT_QPA_PLATFORMTHEME, if its settings are there to read. That
+    // is the theme the desktop asked for, which the AppImage cannot load as
+    // a plugin. Not stored: it follows the variable until the user chooses.
+    if (!storedTheme.isValid() && hosttheme::inAppImage()) {
+        if (const std::optional<hosttheme::Source> requested =
+                hosttheme::requestedSource(hosttheme::Environment::current())) {
+            m_theme = themeOf(*requested);
+        }
     }
 
     m_showKernelThreads = group.value(key("showKernelThreads"), false).toBool();
@@ -144,10 +161,55 @@ void Settings::setTheme(Theme theme)
     case Theme::System:
         group.setValue(key("theme"), QStringLiteral("system"));
         break;
+    case Theme::Qt5ct:
+    case Theme::Qt6ct:
+    case Theme::QtEngine:
+        group.setValue(key("theme"), hosttheme::key(*hostSource(theme)));
+        break;
     }
     group.sync();
 
     applyTheme();
+    emit themeChanged();
+}
+
+Settings::Theme Settings::effectiveTheme() const
+{
+    return hostSource(m_theme) && !hosttheme::inAppImage() ? Theme::System : m_theme;
+}
+
+std::optional<hosttheme::Source> Settings::hostSource(Theme theme)
+{
+    switch (theme) {
+    case Theme::Qt5ct:
+        return hosttheme::Source::Qt5ct;
+    case Theme::Qt6ct:
+        return hosttheme::Source::Qt6ct;
+    case Theme::QtEngine:
+        return hosttheme::Source::QtEngine;
+    default:
+        return std::nullopt;
+    }
+}
+
+Settings::Theme Settings::themeOf(hosttheme::Source source)
+{
+    switch (source) {
+    case hosttheme::Source::Qt5ct:
+        return Theme::Qt5ct;
+    case hosttheme::Source::Qt6ct:
+        return Theme::Qt6ct;
+    case hosttheme::Source::QtEngine:
+        break;
+    }
+    return Theme::QtEngine;
+}
+
+QFont Settings::fixedFont() const
+{
+    return m_hostTheme && m_hostTheme->fixedFont
+        ? *m_hostTheme->fixedFont
+        : QFontDatabase::systemFont(QFontDatabase::FixedFont);
 }
 
 void Settings::setShowKernelThreads(bool show)
@@ -164,13 +226,38 @@ void Settings::setShowKernelThreads(bool show)
     emit showKernelThreadsChanged(show);
 }
 
-void Settings::applyTheme() const
+void Settings::applyTheme()
 {
     QStyleHints *hints = QApplication::styleHints();
     if (!hints) {
         return;
     }
-    switch (m_theme) {
+
+    const Theme theme = effectiveTheme();
+    m_hostTheme.reset();
+    if (const std::optional<hosttheme::Source> source = hostSource(theme)) {
+        m_hostTheme =
+            hosttheme::load(*source, hosttheme::Environment::current(), m_systemPalette);
+    }
+
+    // Font and icon theme: the host theme's while one is in effect, the
+    // desktop's again afterwards.
+    if (m_hostTheme && m_hostTheme->font) {
+        QApplication::setFont(*m_hostTheme->font);
+        m_fontReplaced = true;
+    } else if (m_fontReplaced) {
+        QApplication::setFont(m_systemFont);
+        m_fontReplaced = false;
+    }
+    if (m_hostTheme && !m_hostTheme->iconTheme.isEmpty()) {
+        QIcon::setThemeName(m_hostTheme->iconTheme);
+        m_iconThemeReplaced = true;
+    } else if (m_iconThemeReplaced) {
+        QIcon::setThemeName(m_systemIconTheme);
+        m_iconThemeReplaced = false;
+    }
+
+    switch (theme) {
     case Theme::Light:
         hints->setColorScheme(Qt::ColorScheme::Light);
         QApplication::setPalette(buildPalette(false));
@@ -179,6 +266,20 @@ void Settings::applyTheme() const
         hints->setColorScheme(Qt::ColorScheme::Dark);
         QApplication::setPalette(buildPalette(true));
         break;
+    case Theme::Qt5ct:
+    case Theme::Qt6ct:
+    case Theme::QtEngine:
+        if (m_hostTheme && m_hostTheme->palette) {
+            const QPalette &palette = *m_hostTheme->palette;
+            // The scheme is told to Qt as well, as the tools' own plugins
+            // tell it: dark below a light-grey window.
+            const bool dark = qGray(palette.color(QPalette::Window).rgb()) < 192;
+            hints->setColorScheme(dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+            QApplication::setPalette(palette);
+            break;
+        }
+        // No settings to read, or none for the colours: the desktop's.
+        Q_FALLTHROUGH();
     case Theme::System:
         // Hands the choice back to the platform theme, which is the default
         // and the only mode that follows a desktop-wide light/dark switch.

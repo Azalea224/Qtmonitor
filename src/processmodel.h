@@ -82,7 +82,9 @@ public:
     static constexpr int IconNameRole = Qt::UserRole + 5;
     // The app a row belongs to (empty outside Apps), for the inspector.
     static constexpr int AppIdRole = Qt::UserRole + 6;
-    // Header role: the column's total over every process, formatted.
+    // Header role: the column's total over every process, formatted. Memory
+    // is the exception: its heading is the system's memory in use, the same
+    // reading the Performance view shows (see ProcessSnapshot::memUsedBytes).
     static constexpr int TotalRole = Qt::UserRole + 7;
 
     // Summed over a set of processes. Values no member could be measured
@@ -127,6 +129,9 @@ public:
     const Totals &totals() const { return m_totals; }
 
     static QString columnTitle(Column column);
+    // What the column's values mean, in a sentence or two of plain text: the
+    // header's tooltip, and the one on its entry in the column menu.
+    static QString columnDescription(Column column);
     // Linux process states, spelled out rather than left as single letters.
     static QString describeState(QChar state);
     static bool columnHiddenByDefault(Column column);
@@ -182,6 +187,8 @@ private:
 
     std::array<SectionNode, SectionCount> m_sections;
     Totals m_totals;
+    // ProcessSnapshot::memUsedBytes of the last snapshot; 0 when unknown.
+    quint64 m_memUsedBytes = 0;
     int m_processCount = 0;
 };
 

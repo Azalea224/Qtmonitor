@@ -14,6 +14,7 @@
 #include <iterator>
 
 #include "appidentity.h"
+#include "processname.h"
 
 namespace {
 
@@ -46,6 +47,16 @@ quint64 totalCpuTicksFromStat()
         total += parts.at(i).toULongLong();
     }
     return total;
+}
+
+// /proc/PID/cmdline as one line: its NUL separators become spaces.
+QString commandLine(QByteArray cmdline)
+{
+    while (cmdline.endsWith('\0')) {
+        cmdline.chop(1);
+    }
+    cmdline.replace('\0', ' ');
+    return QString::fromLocal8Bit(cmdline);
 }
 
 long pageSizeBytes()
@@ -95,13 +106,8 @@ ProcfsProcessProvider::staticsFor(int pid, quint64 startTicks)
     statics.startTicks = startTicks;
 
     // cmdline is NUL-separated; empty means a kernel thread.
-    QByteArray cmdline = readProcFile(procDir + QStringLiteral("/cmdline"));
-    while (cmdline.endsWith('\0')) {
-        cmdline.chop(1);
-    }
-    statics.isKernelThread = cmdline.isEmpty();
-    cmdline.replace('\0', ' ');
-    statics.command = QString::fromLocal8Bit(cmdline);
+    statics.command = commandLine(readProcFile(procDir + QStringLiteral("/cmdline")));
+    statics.isKernelThread = statics.command.isEmpty();
 
     // Ownership of /proc/PID is the process owner: one stat call, versus
     // parsing /proc/PID/status for the same answer.
@@ -129,6 +135,15 @@ ProcfsProcessProvider::identityFor(int pid, quint64 startTicks)
     const QString procDir = QStringLiteral("/proc/%1").arg(pid);
     // Unreadable for other users' processes; empty is "unknown".
     identity.exe = QFileInfo(procDir + QStringLiteral("/exe")).symLinkTarget();
+    // The arguments belong to the program the process ends up running, so
+    // they are re-read with the exe: a fork seen before its exec still has
+    // its parent's. An empty read is a process that has exited since (a
+    // zombie has no arguments), which keeps what it had.
+    QByteArray cmdline = readProcFile(procDir + QStringLiteral("/cmdline"));
+    if (!cmdline.isEmpty()) {
+        identity.nameCandidates = processname::candidates(cmdline, identity.exe);
+        identity.command = commandLine(cmdline);
+    }
     // cgroup v2: a single "0::/user.slice/.../app-foo-123.scope" line.
     const QByteArray cgroup = readProcFile(procDir + QStringLiteral("/cgroup")).trimmed();
     const int slash = cgroup.lastIndexOf('/');
@@ -179,8 +194,7 @@ ProcessSnapshot ProcfsProcessProvider::sample()
 
         ProcessInfo info;
         info.pid = pid;
-        info.name = QString::fromLocal8Bit(
-            stat.mid(nameOpen + 1, nameClose - nameOpen - 1));
+        const QByteArray comm = stat.mid(nameOpen + 1, nameClose - nameOpen - 1);
 
         // Fields after comm, so index i here is proc(5) field (i + 3).
         const QList<QByteArray> f =
@@ -208,10 +222,17 @@ ProcessSnapshot ProcfsProcessProvider::sample()
         info.isKernelThread = statics.isKernelThread;
         if (info.isKernelThread) {
             ++snapshot.kernelThreadCount;
+            info.name = QString::fromLocal8Bit(comm);
         } else {
             const CachedIdentity identity = identityFor(pid, startTicks);
             info.exe = identity.exe;
             info.cgroupUnit = identity.cgroupUnit;
+            if (!identity.command.isEmpty()) {
+                info.command = identity.command;
+            }
+            // The kernel cuts the name at 15 bytes; the rest is read back
+            // from the exe and the arguments where they continue it.
+            info.name = processname::full(comm, identity.nameCandidates);
         }
 
         // "size resident shared text lib data dt", in pages.
