@@ -2,6 +2,33 @@
 
 Each release's section is its GitHub release notes (`.github/workflows/release.yml`).
 
+## 0.3.3 — 2026-12-20
+
+Works with nvtop 4, shows full process names, and reads the desktop's Qt theme
+settings in the AppImage.
+
+### Added
+- AppImage: **Preferences → Appearance** can use the settings of qt5ct, qt6ct
+  or qtengine. Colors, fonts and the icon theme are read from the tool's own
+  files, since its plugin cannot be loaded into the AppImage. Until a choice
+  is made, the AppImage starts from the tool `QT_QPA_PLATFORMTHEME` names.
+  The tool's widget style (Darkly, Kvantum…) is the one thing a file cannot
+  give, and changes made in the tool are picked up at the next start.
+- Tooltips that say what each column measures: on the Apps column headers and
+  in the header's right-click "Columns" menu. The row menu's actions have
+  them too.
+
+### Fixed
+- GPU readings with **nvtop 4**: its new JSON output was not understood, so
+  NVIDIA cards lost utilization, memory, temperature and their per-process
+  figures. Both formats are read now, and cards are matched by PCI address.
+- The Memory total above the Apps and Users lists is the system's memory in
+  use, the same figure as the Performance view, instead of a sum that counted
+  shared memory once per process.
+- Process names longer than 15 characters are shown in full
+  (`fossilize_replay`, `Plex Media Server`) wherever the executable or the
+  command line still has the rest, Android's (Waydroid) names included.
+
 ## 0.3.2 — 2026-12-06
 
 ### Fixed

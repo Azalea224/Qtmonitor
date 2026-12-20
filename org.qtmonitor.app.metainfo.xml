@@ -116,6 +116,21 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.3.3" date="2026-12-20">
+      <description>
+        <p>
+          Works with nvtop 4, shows full process names, and reads the desktop's Qt
+          theme settings in the AppImage.
+        </p>
+        <ul>
+          <li>GPU readings work with nvtop 4.</li>
+          <li>The Memory total above the Apps and Users lists matches the Performance view.</li>
+          <li>Process names longer than 15 characters are shown in full.</li>
+          <li>Tooltips explain each column of the Apps view.</li>
+          <li>AppImage: the appearance can use the settings of qt5ct, qt6ct or qtengine.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-06">
       <description>
         <p>
